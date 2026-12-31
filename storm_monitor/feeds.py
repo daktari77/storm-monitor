@@ -14,6 +14,9 @@ import httpx
 
 USER_AGENT = "storm-monitor/1.0"
 TIMEOUT_S = 15
+# Vale per la connessione e di nuovo per il TLS: insieme finiscono prima del tempo totale,
+# così una rete che non risponde si distingue da una fonte lenta.
+CONNECT_TIMEOUT_S = 7
 MAX_BYTES = 10 * 1024 * 1024
 MAX_BACKOFF_S = 900
 OFFLINE_RETRY_S = 10
@@ -55,7 +58,7 @@ async def fetch_bytes(
                 json=json_body,
                 data=form,
                 headers={"User-Agent": USER_AGENT, **(headers or {})},
-                timeout=TIMEOUT_S,
+                timeout=httpx.Timeout(TIMEOUT_S, connect=CONNECT_TIMEOUT_S),
                 follow_redirects=False,
             ) as response:
                 if response.has_redirect_location:
@@ -182,7 +185,7 @@ class Feed[T]:
             value = await self._fetch(client)
         except Exception as exc:  # noqa: BLE001 - CancelledError si propaga comunque
             self._failures += 1
-            self._unreachable = isinstance(exc, httpx.ConnectError)
+            self._unreachable = isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
             self.error = _describe(exc)
             # Solo il tipo: il testo dell'eccezione può contenere l'indirizzo.
             _log.warning("Fonte %s: %s (%s)", self.name, self.error, type(exc).__name__)

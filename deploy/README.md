@@ -156,7 +156,7 @@ Impostazioni → Wi-Fi, solo dal monitor: «Cerca reti», si tocca la rete e si 
 la tastiera a schermo. Se la rete ha già un profilo di NetworkManager si usa quello, altrimenti se ne
 crea uno; se il collegamento fallisce si cancella solo il profilo appena creato e si torna alla rete di
 prima. Su un profilo salvato la password scritta serve solo se NetworkManager la chiede, e allora
-sostituisce quella salvata. Reti 802.1X, WEP e nascoste non sono gestite. Si usa solo `wlan0`.
+sostituisce quella salvata. Dopo ogni collegamento riuscito la rete si ricollega da sola al riavvio. Reti 802.1X, WEP e nascoste non sono gestite. Si usa solo `wlan0`.
 
 La password passa a `nmcli` da una pipe (`passwd-file`), non tra gli argomenti, e non compare nei
 registri.

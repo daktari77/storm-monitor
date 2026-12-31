@@ -836,6 +836,11 @@ def create_app(
             await wifi_client.ask("connect", **request.model_dump())
         except wifi.WifiRefused as error:
             raise HTTPException(409, str(error)) from None
+        # Senza rete l'attesa fra i tentativi può essere salita a 15 minuti.
+        for feed in monitor.feeds.values():
+            if feed.error:
+                feed.wake()
+        monitor.aircraft.wake()
         return {}
 
     @app.websocket("/ws")

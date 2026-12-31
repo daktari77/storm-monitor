@@ -79,8 +79,10 @@ def test_connect_enables_the_new_profile_only_after_success(nmcli):
 def test_saved_network_reuses_its_profile(nmcli):
     nmcli.saved = {"altro": "Aperta", "salvato": "Casa: piano \\2"}
     join("Casa: piano \\2")
-    assert not any({"add", "modify", "delete"} & set(call) for call in nmcli.calls)
-    assert nmcli.calls[-1][-4:] == ("uuid", "salvato", "ifname", "wlan0")
+    assert not any({"add", "delete"} & set(call) for call in nmcli.calls)
+    assert nmcli.calls[-2][-4:] == ("uuid", "salvato", "ifname", "wlan0")
+    # Può essere il resto di un tentativo interrotto, ancora senza collegamento automatico.
+    assert nmcli.calls[-1][-3:] == ("salvato", "connection.autoconnect", "yes")
 
 
 def test_failure_keeps_a_saved_profile(nmcli):
@@ -181,6 +183,24 @@ def test_wifi_routes(tmp_path, nmcli, helper, monkeypatch):
     assert local.post("/api/wifi/connect", json=body).status_code == 200
     reply = local.post("/api/wifi/connect", json={"ssid": "Stazione", "password": "è" * 9})
     assert reply.status_code == 422 and "è" * 9 not in reply.text
+
+
+def test_new_network_wakes_the_feeds_in_error(tmp_path, nmcli, helper, monkeypatch):
+    monkeypatch.setenv("STORM_WIFI", "1")
+    app = create_app(tmp_path, start_feeds=False)
+    feeds = app.state.monitor.feeds
+    feeds["dpc"].error = "errore di rete"
+    woken = []
+    monkeypatch.setattr(app.state.monitor.aircraft, "wake", lambda: woken.append(1), raising=False)
+    local = TestClient(app, client=("127.0.0.1", 1), base_url="http://localhost")
+    body = {"ssid": "Stazione", "password": PASSWORD}
+    nmcli.fail = (f"up uuid {NEW} ifname wlan0",)
+    assert local.post("/api/wifi/connect", json=body).status_code == 409
+    assert not feeds["dpc"]._wake.is_set() and not woken
+    nmcli.fail = ()
+    assert local.post("/api/wifi/connect", json=body).status_code == 200
+    assert [name for name, feed in feeds.items() if feed._wake.is_set()] == ["dpc"]
+    assert woken
 
 
 @pytest.mark.parametrize("password", [PASSWORD, r" spazi \e \134 #:= "])

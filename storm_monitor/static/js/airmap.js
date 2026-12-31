@@ -16,6 +16,8 @@ export function createAirMap(map) {
   let data = null;
   let layer = null;
   let drawn = "";
+  // Resta vero finché un'immagine non si carica: il riquadro non promette colori assenti.
+  let failed = false;
 
   function drawScale() {
     byId("air-scale").replaceChildren(
@@ -28,13 +30,30 @@ export function createAirMap(map) {
     );
   }
 
+  function drawLabels() {
+    const ready = data && !failed;
+    byId("air-map-time").textContent = ready ? localTime(data.time) : "";
+    byId("air-map-name").textContent = ready ? "Qualità dell'aria, stima" : "ARIA: DATI ASSENTI";
+    byId("air-key").hidden = !ready;
+  }
+
+  /** Esito del caricamento; dopo un errore il prossimo stato chiede di nuovo l'immagine. */
+  function settle(image, ok) {
+    if (image !== layer) return;
+    failed = !ok;
+    if (failed) {
+      image.remove();
+      layer = null;
+      drawn = "";
+    }
+    drawLabels();
+  }
+
   function render() {
     byId("layer-air").setAttribute("aria-pressed", String(on));
     byId("radar-box").hidden = on;
     byId("air-map-box").hidden = !on;
-    byId("air-map-time").textContent = data ? localTime(data.time) : "";
-    byId("air-map-name").textContent = data ? "Qualità dell'aria, stima" : "ARIA: DATI ASSENTI";
-    byId("air-key").hidden = !data;
+    drawLabels();
 
     const url = on && data ? data.url : "";
     byId("page-map").classList.toggle("air-on", url !== "");
@@ -45,8 +64,10 @@ export function createAirMap(map) {
     if (!url) return;
     drawScale();
     const [south, west, north, east] = data.bounds;
-    layer = L.imageOverlay(url, [[south, west], [north, east]], { pane: "air", opacity: OPACITY });
-    layer.addTo(map);
+    const image = L.imageOverlay(url, [[south, west], [north, east]], { pane: "air", opacity: OPACITY });
+    layer = image;
+    image.on({ load: () => settle(image, true), error: () => settle(image, false) });
+    image.addTo(map);
   }
 
   return {

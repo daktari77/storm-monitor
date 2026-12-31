@@ -208,10 +208,8 @@ async def connect(request: WifiRequest) -> None:
                 "--wait", str(CONNECT_SECONDS), "connection", "up", "uuid", profile,
                 "ifname", INTERFACE, password=password,
             )  # fmt: skip
-            if created:
-                await _nmcli(
-                    "connection", "modify", "uuid", profile, "connection.autoconnect", "yes"
-                )
+            # Anche se era già salvato: può venire da un tentativo interrotto prima di qui.
+            await _nmcli("connection", "modify", "uuid", profile, "connection.autoconnect", "yes")
         except WifiRefused:
             await _restore(profile if created else None, previous)
             raise WifiRefused("Collegamento non riuscito: controlla la password") from None

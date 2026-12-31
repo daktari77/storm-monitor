@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from storm_monitor import feeds
-from storm_monitor.feeds import Dated, Feed, fetch_bytes
+from storm_monitor.feeds import Dated, Feed, GridFeed, fetch_bytes
 from storm_monitor.sources.quakes import fetch_usgs
 
 VALID_USGS = (Path(__file__).parent / "fixtures" / "usgs.json").read_text()
@@ -132,6 +132,37 @@ async def test_missing_network_is_retried_soon():
     assert delays == [10, 20, 40, 80, 160, 320, 640, 900, 900]
     await feed.refresh(None)
     assert feed.next_delay_s() == 60
+
+
+async def test_connection_without_answer_is_a_missing_network(monkeypatch):
+    # Pacchetti persi: la connessione non si apre e non viene rifiutata.
+    monkeypatch.setattr(feeds, "TIMEOUT_S", 0.5)
+    monkeypatch.setattr(feeds, "CONNECT_TIMEOUT_S", 0.1, raising=False)
+    done = asyncio.Event()
+
+    async def silent(reader, writer):
+        await done.wait()
+        writer.close()
+
+    server = await asyncio.start_server(silent, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    feed = GridFeed("prova", 3600, lambda client: fetch_bytes(client, f"https://127.0.0.1:{port}"))
+    async with server, httpx.AsyncClient(trust_env=False) as client:
+        await feed.refresh(client)
+        done.set()
+    assert feed.error == "tempo scaduto"
+    assert feed.next_delay_s() == 10
+
+
+def test_connection_phases_end_before_the_total_time():
+    # Connessione e TLS hanno ciascuna il proprio tempo: insieme devono stare nel totale.
+    assert 2 * feeds.CONNECT_TIMEOUT_S < feeds.TIMEOUT_S
+
+
+async def test_grid_waits_after_a_request_without_reply():
+    feed = GridFeed("prova", 3600, scripted_feed([httpx.ReadTimeout("")])._fetch)
+    await feed.refresh(None)
+    assert feed.next_delay_s() == 3600
 
 
 @pytest.mark.parametrize(

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import httpx
 
 from storm_monitor.feeds import Feed, fetch_bytes
+from storm_monitor.geo import distance_km
 
 URL = "https://api.adsb.lol/v2/point/{:.2f}/{:.2f}/{}"
 INTERVAL_S = 10
@@ -85,7 +86,8 @@ def _parse_one(item: object) -> Aircraft | None:
     )
 
 
-def parse_aircraft(data: object) -> list[Aircraft]:
+def parse_aircraft(data: object, place: Place) -> list[Aircraft]:
+    """Gli aerei validi, dal più vicino a `place`; oltre MAX_AIRCRAFT si perdono i più lontani."""
     items = data.get("ac") if isinstance(data, dict) else None
     if not isinstance(items, list):
         raise ValueError("elenco degli aerei non valido")  # noqa: TRY004
@@ -94,7 +96,8 @@ def parse_aircraft(data: object) -> list[Aircraft]:
         aircraft = _parse_one(item)
         if aircraft:
             found[aircraft.hex] = aircraft
-    return list(found.values())[:MAX_AIRCRAFT]
+    nearest = sorted(found.values(), key=lambda plane: distance_km(*place, plane.lat, plane.lon))
+    return nearest[:MAX_AIRCRAFT]
 
 
 class AircraftSource:
@@ -113,13 +116,19 @@ class AircraftSource:
         self._feed: Feed[list[Aircraft]] | None = None
         self._asked_for: Place | None = None
         self._next = 0.0
+        self._woken = False
 
     def _new_feed(self, place: Place) -> Feed[list[Aircraft]]:
         async def fetch(client: httpx.AsyncClient) -> list[Aircraft]:
             _, body = await fetch_bytes(client, URL.format(*place, RADIUS_NM))
-            return parse_aircraft(json.loads(body))
+            return parse_aircraft(json.loads(body), place)
 
         return Feed("aircraft", INTERVAL_S, fetch, clock=self._clock)
+
+    def wake(self) -> None:
+        """Dopo un errore toglie l'attesa: la prossima richiesta della pagina va alla fonte."""
+        if self._feed and self._feed.error:
+            self._woken = True
 
     async def view(self) -> dict:
         """Risposta per la pagina: aerei, ora dei dati ed eventuale errore."""
@@ -131,7 +140,9 @@ class AircraftSource:
                 # Gli aerei di un altro luogo non servono più.
                 self._feed, self._asked_for, self._next = self._new_feed(place), place, 0.0
             feed = self._feed
-            if self._clock() >= self._next:
+            if self._woken or self._clock() >= self._next:
+                # Prima della richiesta: una sveglia arrivata nel frattempo vale ancora.
+                self._woken = False
                 await feed.refresh(self._client)
                 # Un margine: la pagina chiede con lo stesso ritmo.
                 self._next = self._clock() + feed.next_delay_s() - 1

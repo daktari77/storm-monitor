@@ -304,3 +304,41 @@ test("il livello dell'aria sostituisce la pioggia e si chiude con i fulmini vici
     app.stop();
   }
 });
+
+test("un'immagine dell'aria non caricata è segnalata e richiesta di nuovo", async () => {
+  const app = await startApp();
+  const images = [];
+  globalThis.L = anything({
+    imageOverlay: (url) => {
+      const image = { url, on: (handlers) => Object.assign(image, handlers), addTo() {}, remove() { this.removed = true; } };
+      images.push(image);
+      return image;
+    },
+  });
+  const air_map = {
+    time: "2026-12-30T12:00:00Z", url: "/api/air/1.png", bounds: [36, 6, 47.9, 19], scale: [[0, "#2ec4b6"]],
+  };
+  const shown = () => [app.byId("air-map-name").textContent, app.byId("air-key").hidden];
+  const missing = ["ARIA: DATI ASSENTI", true];
+  try {
+    app.receive({ air_map });
+    app.byId("layer-air")["on-click"]({ currentTarget: app.byId("layer-air") });
+    assert.equal(images.length, 1);
+    images[0].error();
+    assert.equal(images[0].removed, true);
+    assert.deepEqual(shown(), missing);
+    assert.equal(app.byId("air-map-time").textContent, "");
+    assert.equal(images.length, 1);
+    app.receive({ air_map });
+    assert.equal(images.length, 2);
+    assert.deepEqual(shown(), missing);
+    // Un avviso in ritardo dell'immagine tolta non tocca quella nuova.
+    images[1].load();
+    images[0].error();
+    assert.deepEqual(shown(), ["Qualità dell'aria, stima", false]);
+    app.receive({ air_map });
+    assert.equal(images.length, 2);
+  } finally {
+    app.stop();
+  }
+});
