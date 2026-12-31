@@ -1,0 +1,77 @@
+{
+  "origine": "tests/tools/make_iss_reference.py: SGP4 dal pacchetto sgp4 (lo stesso di Skyfield), trasformazioni e ricerca degli eventi scritte a parte",
+  "lat": 41.5,
+  "lon": 13.0,
+  "start": "2026-12-30T00:00:00+00:00",
+  "hours": 24,
+  "min_elevation": 10,
+  "elements": {
+    "OBJECT_NAME": "ISS (ZARYA)",
+    "OBJECT_ID": "1998-067A",
+    "EPOCH": "2026-12-29T10:36:28.315296",
+    "MEAN_MOTION": 15.50043346,
+    "ECCENTRICITY": 0.0006433,
+    "INCLINATION": 51.6327,
+    "RA_OF_ASC_NODE": 53.6515,
+    "ARG_OF_PERICENTER": 180.3438,
+    "MEAN_ANOMALY": 179.7547,
+    "EPHEMERIS_TYPE": 0,
+    "CLASSIFICATION_TYPE": "U",
+    "NORAD_CAT_ID": 25544,
+    "ELEMENT_SET_NO": 999,
+    "REV_AT_EPOCH": 60202,
+    "BSTAR": 0.00010797,
+    "MEAN_MOTION_DOT": 5.721e-05,
+    "MEAN_MOTION_DDOT": 0
+  },
+  "passes": [
+    {
+      "rise": "2026-12-30T00:47:04.359375+00:00",
+      "culmination": "2026-12-30T00:52:03+00:00",
+      "set": "2026-12-30T00:57:00.687500+00:00",
+      "max_elevation": 17.923,
+      "rise_azimuth": 280.66,
+      "set_azimuth": 52.45
+    },
+    {
+      "rise": "2026-12-30T02:24:55.468750+00:00",
+      "culmination": "2026-12-30T02:29:46+00:00",
+      "set": "2026-12-30T02:34:35.273437+00:00",
+      "max_elevation": 15.372,
+      "rise_azimuth": 304.29,
+      "set_azimuth": 69.96
+    },
+    {
+      "rise": "2026-12-30T04:01:53.843750+00:00",
+      "culmination": "2026-12-30T04:07:14+00:00",
+      "set": "2026-12-30T04:12:31.757812+00:00",
+      "max_elevation": 35.673,
+      "rise_azimuth": 308.65,
+      "set_azimuth": 104.97
+    },
+    {
+      "rise": "2026-12-30T05:38:42.851562+00:00",
+      "culmination": "2026-12-30T05:43:56+00:00",
+      "set": "2026-12-30T05:49:05.500000+00:00",
+      "max_elevation": 30.063,
+      "rise_azimuth": 297.57,
+      "set_azimuth": 150.15
+    },
+    {
+      "rise": "2026-12-30T22:20:53.671875+00:00",
+      "culmination": "2026-12-30T22:26:20+00:00",
+      "set": "2026-12-30T22:31:48.234375+00:00",
+      "max_elevation": 80.191,
+      "rise_azimuth": 230.65,
+      "set_azimuth": 55.77
+    },
+    {
+      "rise": "2026-12-30T23:58:17.625000+00:00",
+      "culmination": "2026-12-31T00:03:24+00:00",
+      "set": "2026-12-31T00:08:31.171875+00:00",
+      "max_elevation": 21.837,
+      "rise_azimuth": 271.72,
+      "set_azimuth": 51.12
+    }
+  ]
+}

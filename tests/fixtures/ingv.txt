@@ -1,0 +1,4 @@
+#EventID|Time|Latitude|Longitude|Depth/Km|Author|Catalog|Contributor|ContributorID|MagType|Magnitude|MagAuthor|EventLocationName|EventType
+48430442|2026-12-29T19:35:43.600000|38.5878|13.4413|31.2|SURVEY-INGV||||ML|2.3|--|Tirreno Meridionale [Mare]|earthquake
+48428882|2026-12-29T13:17:42.451000|-21.2977|-173.742|14.8|SURVEY-INGV-A||||Mwp|5.8|--|Tonga Islands [Sea: Tonga]|earthquake
+48427422|2026-12-29T08:32:39.080000|38.7452|15.1873|292.8|SURVEY-INGV||||ML|3.4|--|Isole Eolie (Messina)|earthquake

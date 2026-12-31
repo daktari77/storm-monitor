@@ -1,0 +1,105 @@
+/* Tema «Radar Amber & Slate»: tutti i colori della pagina stanno qui.
+   Fanno eccezione le tinte cotte nelle immagini, che hanno la loro fonte altrove: la scala
+   della pioggia in sources/radar_dpc.py e le fasce di quota in tools/build_relief.py. */
+
+:root {
+  color-scheme: dark;
+
+  /* Tavolozza. */
+  --bg: #0e1116;
+  --panel: #181e27;
+  --line: #2b3544;
+  --primary: #ff9f1c;
+  --secondary: #2ec4b6;
+  --alarm: #ff2e2e;
+  --attention: #ffe66d;
+  --text: #f5f7fa;
+  --muted: #9aa5b4;
+
+  /* Scritte sopra i fondi pieni: ambra, turchese, giallo, rosso e chiaro. */
+  --on-color: #0e1116;
+  --alarm-stripe: #ff6b6b;
+  --overlay: rgb(14 17 22 / 0.78);
+  --veil: rgb(14 17 22 / 0.45);
+
+  /* Mappa. */
+  --land: #2b3544;
+  --map-land: #2c4238;
+  --sea: #10263a;
+  --coast: #8497aa;
+  --border: #adb9c7;
+  --region: #64768a;
+  --province: #3a4c5c;
+  --city: #dfe5ec;
+  --nodata: #808080;
+  --shadow: #000;
+
+  /* Fasce di quota, le stesse di tools/build_relief.py. */
+  --relief-0: #2c4238;
+  --relief-1: #3d5140;
+  --relief-2: #56604a;
+  --relief-3: #6f6d5c;
+  --relief-4: #8f8a7e;
+  --relief-5: #d0ccc2;
+
+  /* Aria pessima, come in fondo alla scala della mappa in sources/air_map.py. */
+  --air-worst: #c77dff;
+
+  /* Terremoti: viola, per non confonderli con fulmini e pioggia. */
+  --quake-0: #f7bcff;
+  --quake-1: #bf84dc;
+  --quake-2: #7f5ca3;
+}
+
+/* Di notte le stesse tinte, attenuate. Allarme e attenzione restano pieni. */
+body.night {
+  --bg: #000;
+  --panel: #090b0f;
+  --line: #1c232d;
+  --primary: #b57114;
+  --secondary: #238f84;
+  --text: #9499a0;
+  --muted: #757f8c;
+
+  --on-color: #000;
+  --overlay: rgb(0 0 0 / 0.78);
+  --veil: rgb(0 0 0 / 0.45);
+
+  --land: #141a22;
+  --map-land: #1e2c26;
+  --sea: #000;
+  --coast: #36424f;
+  --border: #4a5665;
+  --region: #202a35;
+  --province: #141c24;
+  --city: #6f7680;
+
+  --air-worst: #9a63c4;
+
+  --quake-0: #a07aa6;
+  --quake-1: #77538a;
+  --quake-2: #4d3863;
+}
+
+/* Ruoli. Stanno su body, non su :root: così seguono i colori della notte. */
+body {
+  --raised: var(--panel);
+  --accent: var(--primary);
+  /* Avvisi e riquadri chiari. */
+  --active-bg: var(--text);
+  --active-text: var(--on-color);
+
+  --ring: var(--secondary);
+  --kp: var(--secondary);
+  --track: var(--secondary);
+  --good: var(--secondary);
+  --fair: var(--primary);
+
+  --strike-0: var(--alarm);
+  --strike-1: var(--primary);
+  --strike-2: var(--attention);
+}
+body.night {
+  --strike-0: #c22323;
+  --strike-2: #b3a14c;
+}

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="it" translate="no">
+<head>
+  <meta charset="utf-8">
+  <!-- Il riquadro «Traduci» di Chromium coprirebbe lo stato dei fulmini. -->
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Niente lampo bianco prima che arrivino gli stili. -->
+  <meta name="color-scheme" content="dark">
+  <title>Storm Monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 18 0z M12 3v-1 M12 12v7a2.5 2.5 0 0 0 5 0"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></symbol>
+    <symbol id="i-quake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="10"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-4M9.5 20v-8M15 20V8M20.5 20V4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.1 4.9L10.4 1.7L13.6 1.7L13.9 4.9L15.7 5.6L18.1 3.6L20.4 5.9L18.4 8.3L19.1 10.1L22.3 10.4L22.3 13.6L19.1 13.9L18.4 15.7L20.4 18.1L18.1 20.4L15.7 18.4L13.9 19.1L13.6 22.3L10.4 22.3L10.1 19.1L8.3 18.4L5.9 20.4L3.6 18.1L5.6 15.7L4.9 13.9L1.7 13.6L1.7 10.4L4.9 10.1L5.6 8.3L3.6 5.9L5.9 3.6L8.3 5.6z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M2 9h12a3 3 0 1 0-3-3M2 13h17a3 3 0 1 1-3 3M2 17h8a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2c1.2 0 1.8 1.5 1.8 3v4.200L22 14.5v2l-8.200-2.5v4.5l2.7 2V22L12 20.800 7.5 22v-1.5l2.7-2V14L2 16.5v-2l8.200-5.300V5c0-1.5.6-3 1.8-3z"/></symbol>
+    <symbol id="i-satellite" viewBox="0 0 24 24"><path d="M9.5 9 12 6.5 17.5 12 15 14.5zM10.700 7.800 6.5 3.5 3.5 6.5 8 11M16.200 13.300 20.5 17.5 17.5 20.5 13 16M8 11l5 5M9.5 14.5 7 17M3 15a6 6 0 0 0 6 6"/></symbol>
+    <symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v11M8 22h8M8.5 12.5a5 5 0 1 1 7 0M5.5 15.5a9 9 0 1 1 13 0"/><circle cx="12" cy="9" r="1.5"/></symbol>
+    <symbol id="i-slash" viewBox="0 0 24 24"><path d="M3 21 21 3"/></symbol>
+  </svg>
+
+  <section id="alarm" class="alarm" aria-label="Allarme fulmini" hidden>
+    <p class="alarm-title" role="alert">
+      <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+      <span id="alarm-title"></span>
+    </p>
+    <p class="alarm-where"><span id="alarm-distance"></span> <span id="alarm-direction"></span></p>
+    <p class="alarm-age" id="alarm-age"></p>
+    <p class="alarm-warnings" id="alarm-warnings" role="alert"></p>
+    <div class="alarm-actions">
+      <button type="button" id="alarm-silence">Silenzia</button>
+      <button type="button" id="alarm-resize">Riduci</button>
+    </div>
+  </section>
+
+  <header class="topbar">
+    <time class="clock" id="clock-local">--:--</time>
+    <div class="beside-clock">
+      <span class="utc"><time id="clock-utc">--:--</time> UTC</span>
+      <span class="pressure" id="pressure" role="img" hidden>
+        <span id="pressure-value"></span> hPa
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+      </span>
+    </div>
+    <button type="button" class="air" id="air" aria-expanded="false" aria-controls="air-box" hidden>
+      <span>Aria <strong id="air-index"></strong></span><span id="air-level"></span>
+    </button>
+    <p class="lightning" id="lightning" data-display="unavailable" role="status">
+      <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+      <span class="lightning-lines">
+        <span id="lightning-text">DATI FULMINI NON DISPONIBILI</span>
+        <span class="outlook" id="outlook" hidden></span>
+      </span>
+    </p>
+    <span class="link" id="link" role="img" aria-label="In attesa del server">
+      <svg class="icon"><use href="#i-signal"/></svg>
+      <svg class="icon slash"><use href="#i-slash"/></svg>
+    </span>
+    <button type="button" class="gear" data-page="settings" aria-label="Impostazioni"><svg class="icon"><use href="#i-gear"/></svg></button>
+  </header>
+
+  <section class="air-box" id="air-box" aria-label="Qualità dell'aria" hidden>
+    <p class="air-title">Aria <span id="air-summary"></span></p>
+    <dl>
+      <dt>Polveri PM2.5</dt><dd id="air-pm2_5"></dd>
+      <dt>Polveri PM10</dt><dd id="air-pm10"></dd>
+      <dt>Biossido di azoto</dt><dd id="air-nitrogen_dioxide"></dd>
+      <dt>Ozono</dt><dd id="air-ozone"></dd>
+    </dl>
+    <p class="air-over" id="air-over" hidden></p>
+    <p class="air-note">Stima per la zona, ore <time id="air-time"></time></p>
+  </section>
+
+  <div class="notices" role="alert">
+    <p id="notice-lost" hidden>CONNESSIONE PERSA<span id="last-data"></span></p>
+    <p id="notice-lightning" hidden>DATI FULMINI NON DISPONIBILI</p>
+    <p id="notice-clock" hidden>ORA NON SINCRONIZZATA</p>
+  </div>
+
+  <div class="pass-notice" id="pass-notice" hidden>
+    <p><strong id="pass-notice-name"></strong><span>passa tra <time id="pass-notice-time"></time>, massimo <span id="pass-notice-elevation"></span></span></p>
+    <button type="button" id="pass-notice-close">Chiudi</button>
+  </div>
+
+  <main>
+    <section id="page-map" class="page page-map" aria-label="Mappa">
+      <div class="map-area">
+        <div id="map"></div>
+        <div class="legend" id="map-legend">
+          <div class="radar-box" id="air-map-box" hidden>
+            <div>
+              <p class="radar-head" role="status">
+                <span id="air-map-name"></span>
+                <span class="radar-time" id="air-map-time"></span>
+                <span>PIOGGIA NASCOSTA</span>
+              </p>
+              <div class="radar-key" id="air-key" hidden><span>buona</span><span class="scale" id="air-scale"></span><span>pessima</span></div>
+            </div>
+          </div>
+          <div class="radar-box" id="radar-box">
+            <button type="button" id="radar-play" aria-label="Ferma il radar" hidden>
+              <svg class="icon pause"><use href="#i-pause"/></svg><svg class="icon play"><use href="#i-play"/></svg>
+            </button>
+            <div>
+              <p class="radar-head" role="status">
+                <span id="radar-name">RADAR IN CARICAMENTO</span>
+                <span class="radar-time" id="radar-time"></span>
+                <strong id="radar-old" hidden>DATI VECCHI</strong>
+                <span class="nodata" id="radar-nodata" hidden>senza dato</span>
+              </p>
+              <div class="radar-key" id="radar-key" hidden><span class="unit">mm/h</span><span class="scale" id="radar-scale"></span></div>
+              <p class="radar-note" id="radar-note" hidden></p>
+            </div>
+          </div>
+          <p>
+            <span id="strike-status">FULMINI: DATI ASSENTI</span>
+            <span class="age"><svg class="bolt age-0"><use href="#i-bolt"/></svg>10 min</span>
+            <span class="age"><svg class="bolt age-1"><use href="#i-bolt"/></svg>20 min</span>
+            <span class="age"><svg class="bolt age-2"><use href="#i-bolt"/></svg>30 min</span>
+          </p>
+          <p>
+            <span id="quake-status">TERREMOTI: DATI ASSENTI</span>
+            <span class="age"><i class="dot age-0"></i>1 h</span>
+            <span class="age"><i class="dot age-1"></i>6 h</span>
+            <span class="age"><i class="dot age-2"></i>24 h</span>
+          </p>
+          <p>
+            <span id="wind-status">VENTO: DATI ASSENTI</span>
+            <span class="wind-key" id="wind-key" hidden><span class="age"><svg class="gust" viewBox="0 0 28 12"><path d="M7.75 6H20.25M15.25 2l5 4-5 4"/></svg>10</span><span class="age"><svg class="gust" viewBox="0 0 28 12"><path d="M2.75 6H25.25M20.25 2l5 4-5 4"/></svg>50 km/h</span></span>
+          </p>
+          <p class="relief-key">
+            <span>Quota, m</span>
+            <span class="age-row">
+              <span class="age"><i style="background: var(--relief-0)"></i>0</span>
+              <span class="age"><i style="background: var(--relief-1)"></i>200</span>
+              <span class="age"><i style="background: var(--relief-2)"></i>500</span>
+              <span class="age"><i style="background: var(--relief-3)"></i>1000</span>
+              <span class="age"><i style="background: var(--relief-4)"></i>2000</span>
+              <span class="age"><i style="background: var(--relief-5)"></i>3000</span>
+            </span>
+          </p>
+        </div>
+        <div class="pick-bar" id="pick-bar" hidden>
+          <span id="pick-text"></span>
+          <button type="button" id="pick-cancel">Annulla</button>
+          <button type="button" id="pick-confirm" class="primary">Usa questo punto</button>
+        </div>
+      </div>
+      <div class="map-tools" role="toolbar" aria-label="Livelli e zoom">
+        <button type="button" id="layer-radar" aria-pressed="true" aria-label="Radar">
+          <svg class="icon"><use href="#i-radar"/></svg><svg class="icon slash"><use href="#i-slash"/></svg>
+        </button>
+        <button type="button" id="layer-air" aria-pressed="false" aria-label="Qualità dell'aria">
+          <svg class="icon"><use href="#i-wind"/></svg><svg class="icon slash"><use href="#i-slash"/></svg>
+        </button>
+        <button type="button" id="layer-lightning" aria-pressed="true" aria-label="Fulmini">
+          <svg class="icon"><use href="#i-bolt"/></svg><svg class="icon slash"><use href="#i-slash"/></svg>
+        </button>
+        <button type="button" id="layer-quakes" aria-pressed="true" aria-label="Terremoti">
+          <svg class="icon"><use href="#i-quake"/></svg><svg class="icon slash"><use href="#i-slash"/></svg>
+        </button>
+        <button type="button" id="zoom-in" aria-label="Ingrandisci"><svg class="icon"><use href="#i-plus"/></svg></button>
+        <button type="button" id="zoom-out" aria-label="Riduci"><svg class="icon"><use href="#i-minus"/></svg></button>
+        <button type="button" id="recenter" aria-label="Torna alla mia posizione"><svg class="icon"><use href="#i-target"/></svg></button>
+      </div>
+    </section>
+
+    <section id="page-planes" class="page" aria-label="Aerei" hidden>
+      <div class="map-area">
+        <div id="planes-map"></div>
+        <p class="legend planes-status"><span id="planes-status" role="status"></span><span class="planes-source">Fonte: adsb.lol</span></p>
+      </div>
+      <div class="plane-panel">
+        <p class="plane-empty" id="plane-empty"></p>
+        <div id="plane-details" hidden>
+          <p class="plane-which" id="plane-which"></p>
+          <p class="plane-name" id="plane-name"></p>
+          <dl>
+            <dt>Distanza</dt><dd id="plane-distance"></dd>
+            <dt>Quota</dt><dd id="plane-altitude"></dd>
+            <dt>Assetto</dt><dd id="plane-climb"></dd>
+            <dt>Velocità</dt><dd id="plane-speed"></dd>
+            <dt>Rotta</dt><dd id="plane-track"></dd>
+            <dt>Tipo</dt><dd id="plane-type"></dd>
+            <dt>Marche</dt><dd id="plane-registration"></dd>
+          </dl>
+        </div>
+      </div>
+      <div class="map-tools" role="toolbar" aria-label="Zoom">
+        <button type="button" id="planes-in" aria-label="Ingrandisci"><svg class="icon"><use href="#i-plus"/></svg></button>
+        <button type="button" id="planes-out" aria-label="Riduci"><svg class="icon"><use href="#i-minus"/></svg></button>
+        <button type="button" id="planes-recenter" aria-label="Torna alla mia posizione"><svg class="icon"><use href="#i-target"/></svg></button>
+      </div>
+    </section>
+
+    <section id="page-satellites" class="page" aria-label="Satelliti" hidden>
+      <div class="sat-view" id="sat-view">
+        <div class="sat-list">
+          <p class="fault" id="sat-old" hidden>ELEMENTI ORBITALI VECCHI<span id="sat-old-names"></span></p>
+          <p class="fault" id="sat-clock" hidden>Gli orari possono essere sbagliati</p>
+          <p class="sat-row sat-head" id="sat-head"><span>Satellite</span><span>Inizio</span><span>Max</span><span>Da - a</span></p>
+          <div class="sat-message" id="sat-message" role="status"><strong id="sat-message-title"></strong><span id="sat-message-note"></span></div>
+          <div class="sat-rows" id="sat-rows"></div>
+          <div class="sat-foot">
+            <button type="button" id="sat-previous" aria-label="Pagina precedente"><svg class="icon"><use href="#i-left"/></svg></button>
+            <span id="sat-page"></span>
+            <button type="button" id="sat-next" aria-label="Pagina successiva"><svg class="icon"><use href="#i-right"/></svg></button>
+            <button type="button" id="sat-choose">Scegli satelliti</button>
+          </div>
+        </div>
+        <div class="sat-detail" id="sat-detail" hidden>
+          <h1 id="sat-title"></h1>
+          <div class="sat-pass">
+            <svg class="polar" viewBox="-126 -128 252 256" role="img" aria-label="Percorso nel cielo">
+              <defs><marker id="polar-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z"/></marker></defs>
+              <circle r="100"/><circle r="66.7"/><circle r="33.3"/><path class="axes" d="M0-100V100M-100 0H100"/>
+              <text y="-110">N</text><text x="114" y="8">E</text><text y="122">S</text><text x="-114" y="8">O</text>
+              <path id="polar-track" marker-end="url(#polar-arrow)"/>
+              <circle id="polar-rise" r="5"/><circle id="polar-now" r="9" hidden/>
+            </svg>
+            <div class="sat-times">
+              <p id="sat-phase"></p>
+              <p class="sat-countdown" id="sat-countdown"></p>
+              <p class="sat-live" id="sat-live" hidden></p>
+              <table>
+                <tbody>
+                  <tr><th scope="row">Inizio</th><td id="sat-rise"></td><td id="sat-rise-azimuth"></td></tr>
+                  <tr><th scope="row">Massimo</th><td id="sat-top"></td><td id="sat-elevation"></td></tr>
+                  <tr><th scope="row">Fine</th><td id="sat-set"></td><td id="sat-set-azimuth"></td></tr>
+                  <tr><th scope="row">Durata</th><td colspan="2" id="sat-duration"></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="sat-radio">
+            <p id="sat-no-frequencies" hidden>Frequenze non disponibili</p>
+            <table id="sat-frequency-table">
+              <thead><tr><th scope="col">Frequenze in MHz</th><th scope="col">Salita</th><th scope="col">Discesa</th><th scope="col">Modo</th></tr></thead>
+              <tbody id="sat-frequencies"></tbody>
+            </table>
+            <button type="button" id="sat-more" hidden></button>
+          </div>
+        </div>
+      </div>
+      <div class="sat-choice" id="sat-choice" hidden>
+        <div class="choice-rows" id="choice-rows"></div>
+        <div class="sat-foot">
+          <button type="button" id="choice-previous" aria-label="Pagina precedente"><svg class="icon"><use href="#i-left"/></svg></button>
+          <span id="choice-page"></span>
+          <button type="button" id="choice-next" aria-label="Pagina successiva"><svg class="icon"><use href="#i-right"/></svg></button>
+          <strong id="choice-message" role="status"></strong>
+          <button type="button" id="choice-done" class="primary">Fatto</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-radio" class="page page-radio" aria-label="Radio" hidden>
+      <div class="radio-clocks">
+        <p><span>UTC</span><strong id="radio-utc"></strong></p>
+        <p><span>Locale</span><strong id="radio-local"></strong></p>
+        <p><span>Locator</span><strong id="radio-locator">n.d.</strong></p>
+      </div>
+      <div class="radio-body">
+        <div class="radio-left">
+          <div class="world">
+            <svg viewBox="0 0 720 288" role="img" aria-label="Mappa del mondo con la notte, il Sole e la ISS">
+              <path id="world-land" class="world-land"/>
+              <path id="world-border" class="world-border"/>
+              <path id="world-night" class="world-night"/>
+              <path id="world-terminator" class="world-terminator"/>
+              <path id="world-track" class="world-track"/>
+              <g id="world-sun" class="world-mark" hidden><circle r="7"/><path d="M0-12v-5M0 12v5M-12 0h-5M12 0h5M-8.5-8.5l-3.5-3.5M8.5 8.5l3.5 3.5M-8.5 8.5l-3.5 3.5M8.5-8.5l3.5-3.5"/></g>
+              <g id="world-qth" class="world-mark" hidden><path d="M0-9 9 0 0 9-9 0z"/><text x="0" y="30" text-anchor="middle">QTH</text></g>
+              <g id="world-iss" class="world-mark" hidden><path d="M-4-4h8v8h-8zM-15-6h8V6h-8zM7-6h8V6H7z"/><text x="0" y="-13" text-anchor="middle">ISS</text></g>
+            </svg>
+            <p id="iss-note" hidden></p>
+          </div>
+          <div class="kp">
+            <h2>Previsione Kp con massimi <span class="old-note" id="kp_forecast-old" hidden></span></h2>
+            <p id="kp-empty">n.d.</p>
+            <div class="kp-plot" id="kp-plot" hidden>
+              <div class="kp-axis" aria-hidden="true"><span>9</span><span>5</span><span>0</span></div>
+              <div class="kp-days" id="kp-days"></div>
+            </div>
+          </div>
+        </div>
+        <div class="radio-right">
+          <div class="index-row"><p id="radio-sun-indices">SFI <strong id="radio-sfi"></strong> A <strong id="radio-a"></strong></p><span class="old-note" id="wwv-old" hidden></span></div>
+          <div class="index-row"><p id="radio-k-index">K <strong id="radio-k"></strong> <span id="radio-field"></span></p></div>
+          <div class="index-row"><p id="radio-xray-index">Raggi X <strong id="radio-xray"></strong> <span id="radio-blackout"></span></p><span class="old-note" id="xray-old" hidden></span></div>
+          <div class="index-row"><p id="radio-ssn-index">SSN <strong id="radio-ssn"></strong></p><span class="old-note" id="ssn-old" hidden></span></div>
+          <table class="bands" id="radio-bands">
+            <caption><strong>Stima</strong> ricavata solo da SFI e K</caption>
+            <thead>
+              <tr><th scope="col">Bande</th><th scope="col" data-time="day">Giorno<b id="radio-now-day" hidden>, ora</b></th><th scope="col" data-time="night">Notte<b id="radio-now-night" hidden>, ora</b></th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">80–40 m</th><td data-band="80-40" data-time="day"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td><td data-band="80-40" data-time="night"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td></tr>
+              <tr><th scope="row">30–20 m</th><td data-band="30-20" data-time="day"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td><td data-band="30-20" data-time="night"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td></tr>
+              <tr><th scope="row">17–15 m</th><td data-band="17-15" data-time="day"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td><td data-band="17-15" data-time="night"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td></tr>
+              <tr><th scope="row">12–10 m</th><td data-band="12-10" data-time="day"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td><td data-band="12-10" data-time="night"><svg class="level" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h5v7H2z"/><path d="M9.5 9h5v13h-5z"/><path d="M17 2h5v20h-5z"/></svg><span></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-settings" class="page page-settings" aria-label="Impostazioni" hidden>
+      <div class="tabs" role="tablist" aria-label="Sezioni delle impostazioni" aria-orientation="vertical">
+        <button type="button" role="tab" data-tab="position" aria-selected="true">Posizione</button>
+        <button type="button" role="tab" data-tab="thresholds" aria-selected="false">Soglie</button>
+        <button type="button" role="tab" data-tab="sound" aria-selected="false">Suono e notte</button>
+        <button type="button" role="tab" data-tab="phone" aria-selected="false">Telefono</button>
+        <button type="button" role="tab" data-tab="wifi" aria-selected="false">Wi-Fi</button>
+        <button type="button" role="tab" data-tab="feeds" aria-selected="false">Fonti</button>
+        <button type="button" role="tab" data-tab="about" aria-selected="false">Informazioni</button>
+        <button type="button" role="tab" data-tab="power" aria-selected="false">Spegnimento</button>
+      </div>
+      <div class="panel-area">
+        <div class="panel" role="tabpanel" data-panel="position" aria-label="Posizione">
+          <p class="locator"><span id="qth-locator"></span><span class="locator-note" id="qth-note"></span></p>
+          <p class="coordinates" id="qth-coordinates"></p>
+          <div class="actions">
+            <button type="button" id="qth-by-locator" data-edit>Locator</button>
+            <button type="button" id="qth-by-coordinates" data-edit>Coordinate</button>
+            <button type="button" id="qth-by-map" data-edit>Tocca sulla mappa</button>
+          </div>
+        </div>
+        <div class="panel" role="tabpanel" data-panel="thresholds" aria-label="Soglie" hidden>
+          <div class="row"><span>Attenzione entro</span><div class="stepper" data-field="attention_km"></div></div>
+          <div class="row"><span>Allarme entro</span><div class="stepper" data-field="alarm_km"></div></div>
+          <p class="hint">Distanza dei fulmini: cerchio tratteggiato per l'attenzione, continuo per l'allarme. Dati in ritardo di 1-12 minuti: tieni soglie larghe.</p>
+          <div class="row"><span>Aria oltre l'indice</span><div class="stepper" data-field="air_limit"></div></div>
+          <p class="hint">Oltre la soglia «Aria» in alto si colora, senza suono. Scarsa oltre 60, pessima oltre 80.</p>
+        </div>
+        <div class="panel" role="tabpanel" data-panel="sound" aria-label="Suono e notte" hidden>
+          <p class="fault" id="sound-error" hidden></p>
+          <div class="row"><span>Volume</span><div class="stepper" data-field="volume"></div><button type="button" class="drill-button" id="alarm-test">Prova allarme</button></div>
+          <div class="row"><span>Suono di notte</span><button type="button" class="toggle" id="night-sound" data-edit></button></div>
+          <div class="row"><span>La notte inizia alle</span><div class="stepper" data-field="night_start"></div></div>
+          <div class="row"><span>La notte finisce alle</span><div class="stepper" data-field="night_end"></div></div>
+        </div>
+        <div class="panel" role="tabpanel" data-panel="phone" aria-label="Telefono" hidden>
+          <div class="row"><span>Notifiche Telegram</span><button type="button" class="toggle" id="notifications" data-edit></button></div>
+          <div class="row"><span>Ultimo invio</span><strong id="notify-status"></strong></div>
+          <div class="actions"><button type="button" id="notify-test">Invia messaggio di prova</button></div>
+          <p class="hint">Senza internet o corrente in stazione non arriva nulla: il silenzio del telefono non significa sereno.</p>
+        </div>
+        <div class="panel" role="tabpanel" data-panel="wifi" aria-label="Wi-Fi" hidden>
+          <div class="row"><span>Reti Wi-Fi</span><button type="button" id="wifi-scan" data-edit>Cerca reti</button></div>
+          <div class="wifi-list" id="wifi-list"></div>
+        </div>
+
+        <div class="panel" role="tabpanel" data-panel="feeds" aria-label="Fonti" hidden>
+          <table>
+            <thead><tr><th scope="col">Fonte</th><th scope="col">Ultimo dato</th><th scope="col">Stato</th></tr></thead>
+            <tbody id="feed-rows"></tbody>
+          </table>
+        </div>
+        <div class="panel" role="tabpanel" data-panel="about" aria-label="Informazioni" hidden>
+          <dl>
+            <dt>Fulmini</dt><dd>EUMETSAT, Meteosat MTG-I1</dd>
+            <dt>Terremoti in Italia</dt><dd>INGV, licenza CC BY 4.0</dd>
+            <dt>Terremoti nel mondo</dt><dd>USGS Earthquake Hazards Program</dd>
+            <dt>Radar Italia</dt><dd>Dipartimento della Protezione Civile</dd>
+            <dt>Radar di riserva ed estero</dt><dd>RainViewer</dd>
+            <dt>Pressione e previsioni</dt><dd>Open-Meteo, licenza CC BY 4.0</dd>
+            <dt>Qualità dell'aria</dt><dd>CAMS e Open-Meteo, licenza CC BY 4.0</dd>
+            <dt>Meteo spaziale</dt><dd>NOAA Space Weather Prediction Center</dd>
+            <dt>Elementi orbitali</dt><dd>CelesTrak</dd>
+            <dt>Frequenze dei satelliti</dt><dd>SatNOGS DB, licenza CC BY-SA 4.0</dd>
+            <dt>Mappa di base</dt><dd>Natural Earth</dd>
+            <dt>Libreria della mappa</dt><dd>Leaflet 1.9.4, licenza BSD a 2 clausole</dd>
+          </dl>
+        </div>
+        <div class="panel" role="tabpanel" data-panel="power" aria-label="Spegnimento" hidden>
+          <p class="hint">Da spento il monitor non rileva fulmini e non invia avvisi, nemmeno su Telegram.</p>
+          <p class="hint">Dopo lo spegnimento aspetta che lo schermo sia nero e che il LED verde resti spento: solo allora togli corrente. Per riaccendere, stacca e ridai corrente.</p>
+          <div class="actions stacked">
+            <button type="button" id="power-ask" data-edit>Spegni il monitor</button>
+            <button type="button" id="power-confirm" class="primary" data-edit hidden>Conferma spegnimento</button>
+          </div>
+        </div>
+        <p class="message" id="settings-message" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Pagine">
+    <button type="button" data-page="map" aria-current="page" aria-label="Mappa"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg></button>
+    <button type="button" data-page="planes" aria-label="Aerei"><svg class="icon" aria-hidden="true"><use href="#i-plane"/></svg></button>
+    <button type="button" data-page="satellites" aria-label="Satelliti"><svg class="icon" aria-hidden="true"><use href="#i-satellite"/></svg></button>
+    <button type="button" data-page="radio" aria-label="Radio"><svg class="icon" aria-hidden="true"><use href="#i-antenna"/></svg></button>
+  </nav>
+
+  <dialog id="keyboard" aria-labelledby="keyboard-title">
+    <div class="entry">
+      <span id="keyboard-title"></span>
+      <output id="keyboard-value"></output>
+    </div>
+    <p class="entry-error" id="keyboard-error" role="alert"></p>
+    <div class="keys" id="keyboard-keys"></div>
+    <div class="entry-actions">
+      <button type="button" id="keyboard-cancel">Annulla</button>
+      <button type="button" id="keyboard-delete">Cancella</button>
+      <button type="button" id="keyboard-confirm" class="primary"></button>
+    </div>
+  </dialog>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

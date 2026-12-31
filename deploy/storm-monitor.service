@@ -1,0 +1,71 @@
+[Unit]
+Description=Storm Monitor: dati meteo, allarme fulmini e pagina del monitor
+After=network.target sound.target
+# Mai arrendersi: senza questo servizio non c'è allarme.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=storm
+Group=storm
+SupplementaryGroups=audio
+WorkingDirectory=/opt/storm-monitor
+StateDirectory=storm-monitor
+StateDirectoryMode=0700
+UMask=0077
+
+# Il file di Telegram è facoltativo: se manca vale il contenuto vuoto di SetCredential,
+# il servizio parte e le notifiche risultano non configurate.
+LoadCredential=telegram:/etc/storm-monitor/telegram.json
+SetCredential=telegram:{}
+Environment=STORM_TELEGRAM_FILE=%d/telegram
+# Il numero della scheda audio cambia a ogni avvio, il nome no.
+Environment=STORM_ALSA_DEVICE=plughw:CARD=Headphones
+# Abilita il pulsante di spegnimento; il permesso è in storm-power.rules.
+Environment=STORM_POWER_OFF=1
+# Solo il servizio installato cambia la rete Wi-Fi.
+Environment=STORM_WIFI=1
+# Le modifiche sono ammesse solo da loopback: l'indirizzo del client non si prende mai
+# dalle intestazioni dei proxy.
+UnsetEnvironment=FORWARDED_ALLOW_IPS
+# Il livello warning e l'assenza del registro accessi evitano di accumulare gli
+# indirizzi dei client.
+ExecStart=/opt/storm-monitor/venv/bin/python -m uvicorn --factory storm_monitor.app:main_app \
+    --host 0.0.0.0 --port 8080 --workers 1 --no-proxy-headers --no-access-log \
+    --log-level warning --timeout-graceful-shutdown 3
+
+Restart=always
+RestartSec=3
+TimeoutStartSec=30
+TimeoutStopSec=10
+
+# Isolamento. PrivateDevices resta spento perché nasconderebbe la scheda audio.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-alsa rw
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

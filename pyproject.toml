@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storm-monitor"
+version = "0.1.0"
+description = "Monitor meteo per Raspberry Pi con allarme fulmini"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "websockets",
+    "httpx",
+    "pydantic",
+    "h5py",
+    "numpy",
+    "Pillow",
+    "pyproj",
+    "skyfield",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "pytest-xdist", "ruff"]
+
+[tool.setuptools.packages.find]
+include = ["storm_monitor*"]
+
+[tool.setuptools.package-data]
+storm_monitor = ["static/**/*", "sounds/**/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+# Avvisi di starlette sul proprio client di prova e di Skyfield, non sul nostro codice.
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient`",
+    "ignore:Setting the dtype on a NumPy array:DeprecationWarning:skyfield",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"

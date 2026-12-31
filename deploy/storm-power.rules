@@ -1,0 +1,26 @@
+// Il servizio storm-monitor può spegnere il Raspberry dalla pagina, e nient'altro.
+// La seconda azione serve perché lo schermo e SSH hanno sessioni di altri utenti.
+polkit.addRule(function (action, subject) {
+  if (
+    subject.user === "storm" &&
+    (action.id === "org.freedesktop.login1.power-off" ||
+      action.id === "org.freedesktop.login1.power-off-multiple-sessions")
+  ) {
+    return polkit.Result.YES;
+  }
+});
+
+// Impostazioni > Wi-Fi: cercare le reti, creare un profilo e collegarlo.
+// NetworkManager non dice a polkit quale interfaccia o profilo è in gioco: il permesso non va
+// quindi a «storm» ma a «storm-wifi», che esegue solo l'aiutante (storm-wifi@.service),
+// limitato a cercare e collegare reti su wlan0.
+polkit.addRule(function (action, subject) {
+  if (
+    subject.user === "storm-wifi" &&
+    (action.id === "org.freedesktop.NetworkManager.wifi.scan" ||
+      action.id === "org.freedesktop.NetworkManager.network-control" ||
+      action.id === "org.freedesktop.NetworkManager.settings.modify.system")
+  ) {
+    return polkit.Result.YES;
+  }
+});

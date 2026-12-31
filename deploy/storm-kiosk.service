@@ -1,0 +1,44 @@
+[Unit]
+Description=Storm Monitor: pagina a schermo intero sul monitor
+# Nessun legame con la vita del backend: se riparte, la pagina si ricollega da sola.
+After=storm-monitor.service systemd-user-sessions.service systemd-logind.service getty@tty1.service
+Wants=systemd-logind.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=storm-kiosk
+Group=storm-kiosk
+SupplementaryGroups=video render input
+# La sessione di logind su tty1 dà a cage l'accesso a schermo e touch.
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+
+# Il profilo di Chromium sta in RAM e sparisce a ogni arresto.
+RuntimeDirectory=storm-kiosk
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/opt/storm-monitor/deploy/kiosk.sh
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+# Poche restrizioni, e nessuna che attivi NoNewPrivileges o blocchi i namespace:
+# romperebbero la sandbox di Chromium. ProtectHome=yes nasconderebbe /run/user,
+# ProtectSystem=strict lo renderebbe di sola lettura: serve alla sessione Wayland.
+ProtectSystem=full
+InaccessiblePaths=-/home -/root
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

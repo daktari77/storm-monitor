@@ -1,0 +1,13 @@
+[Unit]
+Description=Storm Monitor: richieste Wi-Fi del servizio
+
+[Socket]
+ListenStream=/run/storm-wifi.sock
+SocketUser=root
+SocketGroup=storm
+SocketMode=0660
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

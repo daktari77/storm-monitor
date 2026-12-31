@@ -1,0 +1,631 @@
+/* Quadro strumenti pensato per 1024×600 su 7 pollici (60 px sono circa 9 mm),
+   letti da un metro e mezzo: nessuna scritta sotto 16 px. I colori stanno in theme.css. */
+
+:root {
+  /* Misure comuni a tutte le pagine. */
+  --touch: 60px;
+  --bar-top: 60px;
+  --bar-bottom: 60px;
+  --rail: 68px;
+  --strip: 72px;
+}
+
+/* I livelli del meteo si accendono in turchese, gli altri nel colore primario. */
+#layer-radar { --accent: var(--secondary); }
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+/* Mentre la pagina si carica lo schermo resta scuro e senza barre. */
+html { overflow: hidden; background: var(--bg); }
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 22px/1.25 "DejaVu Sans Condensed", "DejaVu Sans", "Nunito Sans", system-ui, sans-serif;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 16px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+button:active, button.primary { background: var(--accent); color: var(--on-color); }
+button:focus-visible { outline: 3px solid var(--text); outline-offset: -5px; }
+button:disabled { background: none; color: var(--muted); border-style: dashed; }
+
+.sprite { position: absolute; width: 0; height: 0; }
+.icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- Fascia superiore --- */
+
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: var(--bar-top);
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: 2px solid var(--line);
+  white-space: nowrap;
+}
+.clock { font-size: 48px; font-weight: 700; line-height: 1; }
+.beside-clock { display: flex; flex-direction: column; font-size: 22px; line-height: 22px; }
+.utc, .pressure, .link.ok { color: var(--secondary); }
+.pressure { display: flex; align-items: center; gap: 5px; }
+.pressure .icon { width: 24px; height: 24px; }
+.pressure[data-trend="rising"] .icon { transform: rotate(-45deg); }
+.pressure[data-trend="falling"] .icon { transform: rotate(45deg); }
+.lightning {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--primary);
+  font-size: 28px;
+  font-weight: 700;
+}
+.link, .map-tools button { position: relative; display: grid; place-items: center; }
+.slash { position: absolute; stroke-width: 3; }
+/* Largo come la colonna dei comandi della mappa; copre anche il bordo della fascia. */
+.gear {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: var(--rail);
+  height: var(--bar-top);
+  margin-right: -14px;
+  padding: 0;
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+}
+.link.ok .slash, .map-tools button[aria-pressed="true"] .slash { display: none; }
+
+.notices {
+  flex: none;
+  display: flex;
+  background: var(--active-bg);
+  color: var(--active-text);
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.notices p { flex: 1; padding: 2px 12px; text-align: center; }
+.notices p + p { border-left: 2px solid var(--active-text); }
+.notices span { font-size: 20px; }
+
+/* --- Qualità dell'aria --- */
+
+.air {
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: var(--bar-top);
+  padding: 0 10px;
+  border-width: 0 2px;
+  border-radius: 0;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 22px;
+}
+/* Mai rosso: resta ai fulmini. */
+.air, .air-box { --level: var(--air-worst); }
+:is(.air, .air-box):is([data-level="good"], [data-level="fair"]) { --level: var(--secondary); }
+:is(.air, .air-box):is([data-level="moderate"], [data-level="poor"]) { --level: var(--primary); }
+.air:not(:active) { color: var(--level); }
+/* Oltre la soglia scelta il riquadro si riempie. */
+.air.over:not(:active) { background: var(--level); color: var(--on-color); }
+.air-box {
+  position: fixed;
+  z-index: 1500;
+  top: calc(var(--bar-top) + 6px);
+  left: 160px;
+  padding: 12px 18px;
+  border: 2px solid var(--level);
+  border-radius: 4px;
+  background: var(--panel);
+  font-size: 24px;
+}
+.air-title { color: var(--level); font-size: 28px; font-weight: 700; }
+.air-over { padding-top: 12px; font-weight: 700; }
+.air-note { padding-top: 12px; color: var(--muted); font-size: 20px; }
+body.alarm-reduced .air-box { display: none; }
+
+.lightning-lines { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.outlook { color: var(--text); font-size: 18px; font-weight: 700; line-height: 22px; }
+.air:not([hidden]) ~ .lightning[data-display="unavailable"] { font-size: 26px; }
+.lightning.tight, .air:not([hidden]) ~ .lightning.tight { font-size: 22px; line-height: 1; }
+.tight .lightning-lines { line-height: 22px; text-align: center; white-space: normal; text-wrap: balance; }
+.tight .outlook { font-size: 16px; line-height: 17px; }
+/* Con i fulmini vicini le previsioni non servono più. */
+:is([data-display="attention"], [data-display="alarm"]) .outlook { display: none; }
+.lightning[data-display="clear"] { font-weight: 400; }
+/* Un po' più piccolo: «meno di 1 km» con due cifre di minuti deve starci accanto all'ingranaggio. */
+.lightning[data-display="attention"], .lightning[data-display="alarm"] { align-self: stretch; margin-inline: -6px; font-size: 26px; }
+.lightning[data-display="attention"] { background: var(--attention); color: var(--on-color); }
+.lightning[data-display="alarm"] { background: var(--alarm); color: var(--on-color); }
+
+/* --- Attenzione e allarme --- */
+
+body.attention::after {
+  content: "";
+  position: fixed;
+  z-index: 2500;
+  inset: 0;
+  border: 8px solid var(--attention);
+  pointer-events: none;
+}
+
+.alarm {
+  position: fixed;
+  z-index: 3000;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 16px;
+  background: var(--alarm);
+  color: var(--on-color);
+  text-align: center;
+}
+.alarm-title { display: flex; align-items: center; gap: 16px; font-size: 54px; font-weight: 700; line-height: 1.1; }
+.alarm-title .icon { width: 56px; height: 56px; fill: currentColor; }
+.alarm-where { display: flex; flex-direction: column; font-weight: 700; line-height: 1; }
+#alarm-distance { font-size: 172px; line-height: 0.95; }
+#alarm-distance.long { font-size: 120px; }
+#alarm-direction { font-size: 78px; }
+.alarm-age { font-size: 40px; line-height: 1.15; }
+.alarm-warnings { width: 100%; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.alarm-warnings:not(:empty) { padding: 4px 10px; background: var(--on-color); color: var(--text); }
+.alarm-actions { align-self: stretch; display: flex; gap: 16px; }
+.alarm-actions button { flex: 1; height: 92px; border-color: var(--on-color); background: var(--on-color); color: var(--text); font-size: 40px; }
+.alarm-actions #alarm-resize, .alarm-actions button:disabled { background: none; color: var(--on-color); }
+.alarm.drill { background: repeating-linear-gradient(135deg, var(--alarm) 0 36px, var(--alarm-stripe) 36px 72px); }
+.alarm.drill .alarm-title { padding: 0 24px; background: var(--on-color); color: var(--text); }
+
+/* Ridotto: una fascia sopra la pagina, che si restringe per farle posto. */
+.alarm.reduced {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template: 1fr auto / auto auto 1fr auto;
+  align-items: center;
+  justify-items: start;
+  column-gap: 14px;
+  height: var(--strip);
+  padding: 0 6px 0 12px;
+  white-space: nowrap;
+}
+.alarm.reduced p { font-size: 28px; line-height: 1.15; }
+.alarm.reduced .alarm-title .icon { display: none; }
+.alarm.reduced .alarm-where { flex-direction: row; gap: 8px; }
+.alarm.reduced #alarm-distance, .alarm.reduced #alarm-direction { font-size: inherit; line-height: inherit; }
+.alarm.reduced .alarm-warnings { grid-area: 2 / 1 / 3 / 4; max-width: 100%; padding-block: 0; font-size: 20px; overflow: hidden; text-overflow: ellipsis; }
+.alarm.reduced .alarm-warnings:empty { display: none; }
+.alarm.reduced .alarm-actions { grid-area: 1 / 4 / 3 / 5; align-self: center; gap: 8px; }
+.alarm.reduced .alarm-actions button { flex: none; height: var(--touch); padding: 0 12px; font-size: 24px; }
+
+/* La fascia riporta già la connessione persa: gli avvisi toglierebbero spazio ai pulsanti. */
+body.alarm-reduced .notices { display: none; }
+
+/* --- Pagine --- */
+
+main { flex: 1; min-height: 0; display: flex; }
+.page { flex: 1; min-width: 0; display: flex; }
+.page-broken { display: none; }
+.page.broken > * { display: none; }
+.page.broken > .page-broken { display: block; margin: auto; font-size: 32px; font-weight: 700; }
+
+nav { flex: none; display: flex; height: var(--bar-bottom); background: var(--panel); }
+nav button {
+  flex: 1 1 0;
+  padding: 0 4px;
+  border-width: 2px 0 0;
+  border-radius: 0;
+  background: none;
+  font-size: 26px;
+}
+nav .icon { display: block; width: 38px; height: 38px; margin: auto; }
+nav button + button { border-left-width: 2px; }
+nav button:not([aria-current]):not(:active) { color: var(--muted); }
+nav button[aria-current], .gear[aria-current], .tabs [aria-selected="true"] {
+  background: var(--accent);
+  color: var(--active-text);
+}
+
+/* --- Mappa --- */
+
+.map-area { position: relative; flex: 1; min-width: 0; }
+#map, #planes-map { position: absolute; inset: 0; background: var(--sea); font: inherit; outline: none; }
+.map-tools {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: var(--rail);
+  padding: 3px;
+  background: var(--panel);
+  border-left: 2px solid var(--line);
+}
+.map-tools button { flex: 1; padding: 0; }
+/* Sotto due avvisi sette pulsanti da 60 px non ci stanno: quello dell'aria aspetta. */
+.page-map { container: page-map / size; }
+@container page-map (max-height: 443px) {
+  #layer-air { display: none; }
+}
+.map-tools button[aria-pressed="true"]:not(:active) { border-color: var(--accent); color: var(--accent); }
+
+.legend, .pick-bar {
+  position: absolute;
+  z-index: 1000;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 10px;
+  background: var(--panel);
+  font-size: 18px;
+}
+/* Velo leggero: la mappa si intravede, la sfocatura toglie le sue scritte da sotto le nostre. */
+.legend {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  max-width: 384px;
+  padding: 4px 8px;
+  border-top-right-radius: 8px;
+  background: var(--veil);
+  backdrop-filter: blur(5px);
+  font-size: 16px;
+  line-height: 21px;
+  text-shadow: 0 0 2px var(--shadow), 0 0 3px var(--shadow);
+  pointer-events: none;
+}
+.legend p { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.legend .age { display: flex; align-items: center; gap: 4px; }
+.wind-key:not([hidden]) { display: flex; gap: 14px; }
+.gust { width: 28px; height: 12px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.legend .relief-key { align-items: flex-end; column-gap: 6px; }
+.relief-key .age-row { display: flex; }
+.legend .relief-key .age { flex-direction: column-reverse; gap: 0; width: 42px; line-height: 1.2; }
+.relief-key i { width: 100%; height: 6px; }
+/* Ai mezzi livelli di zoom i riquadri lascerebbero una fessura: un pixel in più la copre,
+   senza la fusione di Leaflet che sommerebbe i colori dove si sovrappongono. */
+.leaflet-container .leaflet-relief-pane img.leaflet-tile {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal;
+}
+/* Di notte il rilievo si attenua con la sua legenda: sotto resta la terra scura. */
+body.night .leaflet-relief-pane, body.night .relief-key i { opacity: 0.3; }
+.dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid; }
+/* L'età si legge anche dal riempimento: pieno, a metà, vuoto. */
+.dot.age-0 { color: var(--quake-0); background: currentColor; }
+.dot.age-1 { color: var(--quake-1); background: linear-gradient(currentColor 50%, transparent 50%); }
+.dot.age-2 { color: var(--quake-2); }
+.bolt { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; fill: none; }
+.bolt.age-0 { color: var(--strike-0); fill: currentColor; }
+.bolt.age-1 { color: var(--strike-1); fill: currentColor; fill-opacity: 0.5; }
+.bolt.age-2 { color: var(--strike-2); }
+.pick-bar { right: 0; padding: 6px 10px; font-size: 26px; font-weight: 700; }
+.pick-bar span { flex: 1; }
+
+.radar-box { display: flex; align-items: center; gap: 8px; }
+.radar-box[hidden] { display: none; }
+.radar-head { display: flex; align-items: baseline; column-gap: 8px; }
+.radar-head strong { padding: 0 6px; text-shadow: none; background: var(--active-bg); color: var(--active-text); }
+.radar-time { font-size: 22px; font-weight: 700; line-height: 1.1; }
+.radar-time:empty { display: none; }
+#radar-play { display: grid; place-items: center; flex: none; width: var(--touch); padding: 0; background: none; pointer-events: auto; }
+#radar-play .play, #radar-play.paused .pause { display: none; }
+#radar-play.paused .play { display: block; }
+.radar-key { display: flex; align-items: flex-end; gap: 6px; line-height: 1.2; }
+.scale { display: flex; }
+.scale span { min-width: 26px; border-bottom: 6px solid; text-align: center; }
+.nodata { border-bottom: 6px solid var(--nodata); opacity: 0.8; }
+.radar-frame { image-rendering: pixelated; }
+/* Sotto l'aria il terreno è grigio: le sue tinte falserebbero quelle della legenda. */
+.air-on .leaflet-relief-pane { filter: grayscale(1) brightness(0.55); }
+.air-on .relief-key { display: none; }
+.air-on .city-name { text-shadow: 0 0 2px var(--shadow), 0 0 3px var(--shadow), 0 0 4px var(--shadow), 0 0 5px var(--shadow); }
+body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6); }
+
+.city, .ring-label { color: var(--city); white-space: nowrap; line-height: 22px; font-size: 18px; }
+/* Il nome sta a destra del punto, o a sinistra se di là è occupato. */
+.city-name {
+  position: absolute;
+  top: -11px;
+  left: -3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-shadow: 0 0 3px var(--sea), 0 0 3px var(--sea);
+}
+.city-name.left { right: -3px; left: auto; flex-direction: row-reverse; }
+.city-name::before { content: ""; flex: none; width: 6px; height: 6px; background: currentColor; }
+.ring-label {
+  color: var(--ring);
+  font-weight: 700;
+  text-align: center;
+}
+/* Il fondo scuro stacca la distanza da pioggia e fulmini. */
+.ring-label span { padding: 0 4px; background: var(--overlay); }
+.qth-mark { color: var(--text); }
+.qth-mark .icon { width: 40px; height: 40px; display: block; filter: drop-shadow(0 0 2px var(--shadow)) drop-shadow(0 0 2px var(--shadow)); }
+
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  border-radius: 4px;
+  background: var(--active-bg);
+  color: var(--active-text);
+  box-shadow: none;
+}
+.leaflet-popup-content { margin: 12px 16px; font-size: 22px; line-height: 1.3; }
+.leaflet-popup-content p { margin: 0; }
+.leaflet-popup-content p:first-child { font-size: 28px; font-weight: 700; }
+
+/* --- Satelliti --- */
+
+.sat-view { flex: 1; min-width: 0; display: flex; }
+.sat-list { flex: none; display: flex; flex-direction: column; gap: 4px; width: 444px; padding: 6px 8px; border-right: 2px solid var(--line); }
+.sat-list .fault { flex: none; font-size: 20px; }
+.sat-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 52px 86px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 10px;
+  text-align: left;
+}
+.sat-rows { flex: 1; min-height: 0; overflow: hidden; }
+.sat-rows .sat-row { height: 62px; margin-bottom: 4px; }
+.sat-rows .sat-row[aria-current] { background: var(--accent); color: var(--active-text); }
+.sat-head { flex: none; padding-inline: 12px; color: var(--muted); font-size: 18px; }
+/* I nomi lunghi vanno a capo una volta sola. */
+.sat-name { display: -webkit-box; max-height: 48px; overflow: hidden; font-size: 20px; line-height: 24px; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sat-code { white-space: nowrap; }
+.sat-rows .sat-missing { grid-template-columns: 1fr auto; color: var(--muted); font-size: 20px; }
+.sat-message { display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 24px; text-align: center; }
+.sat-message span { color: var(--muted); }
+.sat-foot { flex: none; display: flex; align-items: center; gap: 10px; }
+.sat-foot span { min-width: 78px; text-align: center; font-size: 20px; }
+.sat-foot button { display: grid; place-items: center; }
+#sat-choose { flex: 1; }
+
+/* Senza passaggi l'elenco occupa tutta la pagina. */
+.sat-view.empty .sat-list { flex: 1; border-right: 0; }
+.sat-view.empty .sat-message { flex: 1; font-size: 28px; }
+.sat-view.empty .sat-message strong { font-size: 40px; }
+
+.sat-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px; }
+.sat-detail h1 { flex: none; overflow: hidden; font-size: 28px; line-height: 34px; text-overflow: ellipsis; white-space: nowrap; }
+.sat-detail table { font-size: 22px; }
+.sat-detail th, .sat-detail td { height: 30px; padding: 0 8px 0 0; border: 0; font-weight: 700; white-space: nowrap; }
+.sat-detail th { color: var(--muted); font-weight: 400; }
+.sat-pass { flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; }
+.sat-times { flex: none; width: 264px; }
+.sat-countdown { color: var(--accent); font-size: 50px; font-weight: 700; line-height: 1.05; }
+.sat-live { font-size: 22px; font-weight: 700; white-space: nowrap; }
+
+.polar { flex: 1; min-width: 0; height: 100%; }
+.polar circle, .polar .axes { fill: none; stroke: var(--secondary); stroke-opacity: 0.5; stroke-width: 1.5; }
+.polar text { fill: var(--muted); font-size: 22px; font-weight: 700; text-anchor: middle; }
+.polar #polar-track { fill: none; stroke: var(--accent); stroke-width: 4; }
+.polar marker path, .polar #polar-now { fill: var(--accent); stroke: none; }
+.polar :is(#polar-rise, #polar-now) { stroke-opacity: 1; }
+.polar #polar-rise { fill: var(--bg); stroke: var(--accent); stroke-width: 3; }
+.polar #polar-now { stroke: var(--bg); stroke-width: 2; }
+
+.sat-radio { flex: none; display: flex; align-items: center; gap: 10px; min-height: 60px; border-top: 2px solid var(--line); }
+.sat-radio p { color: var(--muted); }
+.sat-radio table { flex: 1; min-width: 0; table-layout: fixed; font-size: 20px; }
+.sat-radio th { height: 24px; font-size: 18px; }
+.sat-radio th:nth-child(2) { width: 98px; }
+.sat-radio th:nth-child(3) { width: 118px; }
+.sat-radio th:nth-child(4) { width: 90px; }
+.sat-radio td { height: 28px; }
+.sat-radio td span { display: block; overflow: hidden; text-overflow: ellipsis; }
+#sat-more { flex: none; width: 82px; padding: 0 6px; font-size: 20px; }
+
+.sat-choice { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; }
+.choice-rows { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 4px 8px; overflow: hidden; }
+.choice-rows button { height: 62px; padding: 0 12px; text-align: left; }
+.choice-rows button[aria-pressed="true"] { background: var(--accent); color: var(--active-text); }
+.choice-rows small { display: block; font-size: 17px; font-weight: 400; line-height: 20px; }
+.choice-rows small, .choice-rows .sat-name:not(:only-child) { white-space: nowrap; }
+#choice-message { flex: 1; text-align: center; font-size: 22px; }
+#choice-done { width: 180px; }
+
+/* Avviso di un passaggio: una fascia sotto le altre, senza coprire la pagina. */
+.pass-notice { flex: none; display: flex; align-items: center; gap: 12px; padding: 2px 10px; background: var(--raised); border-bottom: 2px solid var(--line); font-size: 24px; white-space: nowrap; }
+.pass-notice p { flex: 1; min-width: 0; display: flex; gap: 10px; }
+.pass-notice strong { overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Radio --- */
+
+.page-radio { flex-direction: column; }
+.radio-clocks { flex: none; display: flex; justify-content: space-between; padding: 2px 16px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+.radio-clocks p { display: flex; align-items: baseline; gap: 10px; }
+.radio-clocks span { color: var(--muted); font-size: 22px; }
+.radio-clocks strong { font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
+.radio-body { flex: 1; min-height: 0; display: flex; }
+.radio-left { flex: none; display: flex; flex-direction: column; width: 560px; border-right: 2px solid var(--line); }
+
+.world { position: relative; flex: 0 1 224px; min-height: 0; overflow: hidden; background: var(--bg); }
+.world svg { display: block; width: 100%; height: 100%; }
+.world-land { fill: var(--land); stroke: var(--coast); stroke-width: 1.2; }
+.world-border { fill: none; stroke: var(--region); stroke-width: 0.8; }
+.world-night { fill: var(--shadow); fill-opacity: 0.55; }
+.world-terminator { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.world-track { fill: none; stroke: var(--track); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.world-mark { fill: var(--text); stroke: var(--text); stroke-width: 2; }
+.world-mark text { stroke: var(--bg); stroke-width: 5; paint-order: stroke; font-size: 24px; font-weight: 700; }
+#world-qth path { fill: none; stroke-width: 3; }
+.world #iss-note { position: absolute; left: 0; bottom: 0; padding: 0 8px; background: var(--active-bg); color: var(--active-text); font-size: 18px; font-weight: 700; }
+
+.kp { flex: 1 0 104px; min-height: 0; display: flex; flex-direction: column; padding: 2px 10px; border-top: 2px solid var(--line); }
+.kp h2 { flex: none; font-size: 20px; line-height: 26px; white-space: nowrap; }
+.kp-plot { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.kp-axis { position: relative; flex: none; width: 12px; margin: 8px 0 28px; color: var(--muted); font-size: 16px; line-height: 16px; }
+.kp-axis span { position: absolute; right: 0; bottom: calc(100% * 5 / 9 - 8px); }
+.kp-axis span:first-child { bottom: calc(100% - 8px); }
+.kp-axis span:last-child { bottom: -8px; }
+.kp-days { flex: 1; min-width: 0; display: flex; gap: 8px; }
+.kp-day { flex: 1 1 0; min-width: 62px; display: flex; flex-direction: column; }
+.kp-day p { flex: none; height: 28px; font-size: 18px; line-height: 28px; white-space: nowrap; }
+/* La linea a 5 è la soglia della tempesta geomagnetica. */
+.kp-bars { position: relative; flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 2px; margin-top: 8px; border-bottom: 2px solid var(--line); }
+.kp-bars::after { content: ""; position: absolute; right: 0; bottom: calc(100% * 5 / 9); left: 0; border-top: 2px dashed var(--muted); }
+.kp-bars i { flex: 1; max-width: 26px; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--kp); }
+.kp-bars i.storm { border: 2px solid var(--text); border-bottom: 0; background: repeating-linear-gradient(135deg, var(--text) 0 4px, var(--bg) 4px 8px); }
+
+.radio-right { container-type: size; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 2px 10px 4px; white-space: nowrap; }
+.index-row { flex: 1 1 0; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 20px; }
+.index-row strong { margin-right: 6px; color: var(--text); font-size: 28px; line-height: 28px; }
+#radio-field, #radio-blackout { color: var(--text); }
+.old-note { padding: 0 6px; background: var(--active-bg); color: var(--active-text); font-size: 18px; font-weight: 700; line-height: 24px; }
+.old-data { opacity: 0.55; }
+body.night .old-data { opacity: 0.75; }
+
+.bands { flex: none; width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 22px; text-align: left; }
+.bands caption { padding-top: 2px; border-top: 2px solid var(--line); color: var(--muted); font-size: 18px; line-height: 24px; text-align: left; }
+.bands th { width: 112px; font-weight: 400; }
+.bands thead th { width: auto; color: var(--muted); font-size: 20px; line-height: 26px; }
+.bands thead th:first-child { width: 112px; }
+.bands :is(th, td) { height: 32px; padding: 0 8px; }
+.bands .now { background: var(--raised); box-shadow: inset 3px 0 var(--text), inset -3px 0 var(--text); }
+.bands thead .now { color: var(--text); font-weight: 700; }
+.level { width: 22px; height: 22px; margin-right: 8px; vertical-align: -3px; fill: var(--level, var(--text)); }
+/* Tre tacche, due o una; quelle spente restano come contorno. */
+[data-level="good"] { --level: var(--good); }
+[data-level="fair"] { --level: var(--fair); }
+.level path { stroke: var(--level, var(--text)); stroke-width: 1.5; }
+[data-level="fair"] .level path:nth-child(3), [data-level="poor"] .level path:nth-child(n + 2) { fill: none; stroke: var(--muted); }
+[data-level=""] .level { display: none; }
+
+/* Senza avvisi né allarme c'è posto per scritte più grandi. */
+@container (min-height: 400px) {
+  .index-row { font-size: 22px; }
+  .index-row strong { font-size: 32px; line-height: 34px; }
+  .bands { font-size: 25px; }
+  .bands :is(th, td) { height: 37px; }
+}
+
+/* --- Aerei --- */
+
+.legend.planes-status { flex-direction: row; gap: 14px; }
+.planes-source { color: var(--muted); }
+.plane-panel { flex: none; width: 290px; overflow-y: auto; padding: 10px 14px; background: var(--panel); border-left: 2px solid var(--line); }
+.plane-which, .plane-panel dt { color: var(--muted); font-size: 20px; }
+.plane-name { color: var(--accent); font-size: 36px; font-weight: 700; line-height: 44px; }
+.plane-empty { font-size: 24px; }
+.plane-panel dl { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 8px 14px; padding-top: 8px; }
+.plane-panel dd { font-size: 22px; font-weight: 700; white-space: nowrap; }
+
+/* --- Impostazioni --- */
+
+.tabs { overflow-y: auto; flex: none; display: flex; flex-direction: column; width: 226px; background: var(--panel); border-right: 2px solid var(--line); }
+.tabs button { flex: 1; padding: 0 14px; border-width: 0 0 2px; border-radius: 0; background: none; font-size: 24px; text-align: left; }
+.panel-area { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 22px 6px; }
+.panel { flex: 1; min-height: 0; overflow-y: auto; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 90px; border-bottom: 1px solid var(--line); font-size: 26px; }
+.stepper { display: flex; align-items: center; }
+.stepper button { width: 80px; height: 68px; padding: 0; display: grid; place-items: center; }
+.stepper output { width: 142px; text-align: center; font-size: 36px; font-weight: 700; }
+.toggle { width: 302px; height: 68px; font-size: 28px; }
+.toggle[aria-pressed="true"] { background: var(--accent); color: var(--active-text); }
+.drill-button { height: 68px; font-size: 24px; }
+#wifi-scan { height: 68px; font-size: 24px; padding: 0 24px; }
+.wifi-list { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.wifi-list button { flex: none; height: 68px; padding: 0 14px; font-size: 24px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wifi-list button[aria-pressed="true"] { background: var(--accent); color: var(--active-text); }
+.fault { padding: 3px 12px; background: var(--active-bg); color: var(--active-text); font-weight: 700; }
+#notify-status { text-align: right; }
+.hint { padding-top: 16px; color: var(--muted); font-size: 24px; }
+.locator { display: flex; align-items: baseline; gap: 20px; padding-top: 20px; font-size: 92px; font-weight: 700; line-height: 1.1; }
+.locator .unset { font-size: 46px; }
+.locator-note { font-size: 30px; font-weight: 400; }
+.coordinates { min-height: 76px; font-size: 28px; color: var(--muted); }
+.actions { display: flex; gap: 12px; padding-top: 20px; }
+.actions.stacked { flex-direction: column; }
+.actions.stacked button { flex: none; }
+.actions button { flex: 1 1 auto; height: 88px; font-size: 26px; }
+table { width: 100%; border-collapse: collapse; font-size: 20px; }
+th, td { height: 32px; padding: 0 16px 0 0; line-height: 1.1; text-align: left; border-bottom: 1px solid var(--line); }
+th, td:first-child, #feed-rows td:nth-child(2) { white-space: nowrap; }
+#feed-rows td { height: 25px; }
+th { height: 32px; color: var(--muted); font-weight: 400; }
+td:last-child { font-weight: 700; }
+dl { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 5px 22px; padding-top: 12px; }
+dt { color: var(--muted); }
+dd { font-weight: 700; }
+.message { flex: none; min-height: 32px; font-size: 24px; font-weight: 700; }
+
+/* --- Tastiera --- */
+
+dialog {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 10px;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+body.alarm-reduced dialog { top: var(--strip); height: calc(100dvh - var(--strip)); }
+dialog[open] { display: flex; flex-direction: column; gap: 6px; }
+.entry { display: flex; align-items: center; gap: 18px; font-size: 30px; }
+.entry output {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  height: 64px;
+  padding: 0 14px;
+  border: 2px solid var(--text);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 58px;
+}
+.entry-error { min-height: 30px; font-size: 24px; font-weight: 700; }
+.keys { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.keys div { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.keys button { flex: 0 1 94px; padding: 0; font-size: 36px; }
+.keys button.space { flex-basis: 194px; }
+.keys.wide button { flex-basis: 220px; }
+.entry-actions { display: flex; gap: 10px; }
+.entry-actions button { flex: 1; height: 72px; font-size: 28px; }
