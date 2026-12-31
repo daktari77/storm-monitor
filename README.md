@@ -10,8 +10,9 @@ satelliti e propagazione. Può mandare gli avvisi anche su Telegram.
 ## Cosa serve
 
 - Raspberry Pi 4 con alimentatore e scheda SD.
-- Schermo touch HDMI da 1024×600.
-- Un altoparlante sulla presa jack, per l'allarme sonoro.
+- Schermo touch HDMI da 1024×600, oppure una [TV](#usare-una-tv).
+- Un altoparlante sulla presa jack, per l'allarme sonoro. Se lo schermo ha l'audio HDMI
+  si può usare [quello](#far-uscire-lallarme-dallhdmi).
 - Raspberry Pi OS Lite a 64 bit (Debian 13).
 - Un account EUMETSAT gratuito, per i fulmini: registrarsi prima su <https://user.eumetsat.int>.
 - Facoltativo: Telegram sul telefono, per gli avvisi.
@@ -70,6 +71,82 @@ Sullo schermo, in Impostazioni:
    messaggio di prova».
 
 Dopo ogni avvio servono 45 minuti di osservazione prima che compaia «Sereno».
+
+## Usare una TV
+
+Il monitor si può vedere anche su una TV, per esempio da 55". Servono:
+
+- Un cavo o un adattatore da micro-HDMI a HDMI: il Raspberry Pi 4 ha uscite micro-HDMI.
+- Un mouse USB, se la TV non è touch. Serve anche per i pulsanti dell'allarme.
+- Un altoparlante sulla presa jack, oppure [l'audio della TV](#far-uscire-lallarme-dallhdmi).
+
+Il programma parte a 1024×600, che molte TV non accettano. Dopo l'installazione, dal terminale SSH:
+
+1. Aprire le impostazioni dello schermo:
+
+   ```bash
+   sudo systemctl edit storm-kiosk
+   ```
+
+2. Scrivere queste righe nello spazio indicato in alto, poi salvare e chiudere:
+
+   ```ini
+   [Service]
+   Environment=STORM_MODE=1920x1080@60Hz
+   Environment=STORM_SCALE=1.8
+   ```
+
+3. Riavviare la pagina:
+
+   ```bash
+   sudo systemctl restart storm-kiosk
+   ```
+
+`STORM_SCALE` è l'ingrandimento, con il punto e non la virgola. Con 1.8 la pagina ha le proporzioni dello
+schermo da 1024×600; con 1.5 le scritte sono più piccole e la mappa mostra più spazio.
+
+- **La TV non accetta il Full HD, o la pagina va a scatti**: usare `STORM_MODE=1280x720@60Hz` e
+  togliere la riga `STORM_SCALE`.
+- **I bordi sono tagliati**: nel menu della TV disattivare l'overscan («Just Scan», «Solo scansione» o
+  «Adatta schermo», secondo la marca).
+- **Tornare allo schermo da 1024×600**: `sudo systemctl revert storm-kiosk`, poi riavviare la pagina
+  come al punto 3.
+
+Queste impostazioni restano anche dopo gli aggiornamenti.
+
+## Far uscire l'allarme dall'HDMI
+
+Senza modifiche l'allarme esce dalla presa jack. Se il monitor o la TV riceve l'audio dall'HDMI, e ha
+altoparlanti o una presa per le cuffie, si può mandarlo lì:
+
+1. Aprire le impostazioni del servizio, che non sono quelle dello schermo:
+
+   ```bash
+   sudo systemctl edit storm-monitor
+   ```
+
+2. Scrivere queste righe nello spazio indicato in alto, poi salvare e chiudere:
+
+   ```ini
+   [Service]
+   Environment=STORM_ALSA_DEVICE=default:CARD=vc4hdmi0
+   ```
+
+   `vc4hdmi0` è la presa micro-HDMI più vicina all'alimentazione; per l'altra scrivere `vc4hdmi1`.
+
+3. Riavviare il servizio (ripartono i 45 minuti di osservazione):
+
+   ```bash
+   sudo systemctl restart storm-monitor
+   ```
+
+4. Con lo schermo acceso, toccare «Prova allarme» in Impostazioni → **Suono e notte**. Si deve sentire il suono.
+
+L'allarme esce da una sola uscita: con questa impostazione la presa jack resta muta. **Se lo schermo è
+spento, senza volume o su un altro ingresso, l'allarme non si sente.** Se non resta sempre acceso, conviene
+l'altoparlante sulla presa jack.
+
+Per tornare alla presa jack: `sudo systemctl revert storm-monitor`, poi riavviare il servizio come al punto 3.
 
 ## Aggiornare e tornare indietro
 

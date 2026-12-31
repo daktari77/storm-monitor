@@ -292,6 +292,25 @@ def test_kiosk_recognises_current_mode(listing, expected):
     assert (result.returncode == 0) is expected
 
 
+@pytest.mark.parametrize(("env", "expected"), [({}, "1"), ({"STORM_SCALE": "1.8"}, "1.8")])
+def test_kiosk_page_scale(tmp_path, env, expected):
+    for name, body in (("wlr-randr", "exit 1"), ("chromium", 'printf "%s\\n" "$@"')):
+        (tmp_path / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    # Con `sleep` che fallisce il controllo periodico dello schermo finisce subito.
+    (tmp_path / "sleep").write_text("#!/usr/bin/env bash\nexit 1\n")
+    (tmp_path / "sleep").chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(DEPLOY / "kiosk.sh"), "--inside"],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin", "RUNTIME_DIRECTORY": str(tmp_path), **env},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert f"--force-device-scale-factor={expected}" in result.stdout.splitlines()
+
+
 EUMETSAT = "deploy/eumetsat_setup.py"
 TELEGRAM = "deploy/telegram_setup.py"
 

@@ -443,6 +443,12 @@ function screenState(real, { settings, lightning, feeds, state, quakes = QUAKES,
   };
 }
 
+// Come SCALE in radar_dpc.py: un server appena avviato può usare RainViewer, che non ha scala.
+const RAIN_SCALE = [
+  [0.1, "#2ec4b6"], [1, "#8fe3d0"], [2, "#e6f7a8"], [5, "#ffe66d"],
+  [10, "#ff9f1c"], [20, "#ff2e2e"], [50, "#da2366"], [100, "#b5179e"],
+];
+
 /** Risposta di /api/radar: una perturbazione disegnata e una zona senza dato attorno. */
 function radarReply(real, { radar = {} }) {
   if (!radar) return { ...real, provider: null, frames: [] };
@@ -463,7 +469,7 @@ function radarReply(real, { radar = {} }) {
     url: `${image}<!--${minutes}-->`,
     bounds: radar.weak ? [44, 6, 48, 14] : [38, 9, 46, 17],
   }));
-  return { ...real, provider: "dpc", old: Boolean(radar.old), frames };
+  return { ...real, provider: "dpc", old: Boolean(radar.old), frames, scale: RAIN_SCALE };
 }
 
 /** Risposta di /api/passes, con tracce verosimili. */

@@ -8,7 +8,8 @@
   spegne e si riaccende.
 - Il pannello non ha un comando della retroilluminazione: la luminosità notturna non si può
   ridurre dal software, resta il tema scuro.
-- Audio dalla presa jack. Il numero della scheda cambia a ogni avvio: si usa il nome, `Headphones`.
+- Audio dalla presa jack, o via HDMI con `STORM_ALSA_DEVICE` (vedi il README principale). Il numero
+  della scheda cambia a ogni avvio: si usa il nome, `Headphones`.
 - Nessun orologio con batteria: dopo un'accensione l'ora è giusta solo quando arriva la rete.
 
 | Cosa | Dove |
@@ -136,8 +137,8 @@ sessione SSH per tutta l'operazione.
 | Sintomo | Cosa guardare |
 | --- | --- |
 | Schermo nero o «in attesa del servizio» | `journalctl -u storm-kiosk -n 50`, poi `systemctl status storm-monitor` |
-| Pagina piccola o fuori misura | nel registro del kiosk, «Risoluzione … non impostata». Uscita e modalità si forzano con `STORM_OUTPUT` e `STORM_MODE` in `sudo systemctl edit storm-kiosk` |
-| Nessun suono | `aplay -l` deve elencare `Headphones`; `sudo -u storm aplay -D plughw:CARD=Headphones /opt/storm-monitor/storm_monitor/sounds/alarm.wav`; volume con `alsamixer` |
+| Pagina piccola o fuori misura | nel registro del kiosk, «Risoluzione … non impostata». Uscita, modalità e ingrandimento si forzano con `STORM_OUTPUT`, `STORM_MODE` e `STORM_SCALE` in `sudo systemctl edit storm-kiosk` |
+| Nessun suono | `aplay -l` deve elencare `Headphones`; `sudo -u storm aplay -D plughw:CARD=Headphones /opt/storm-monitor/storm_monitor/sounds/alarm.wav`; volume con `alsamixer`. Via HDMI usare `-D default:CARD=vc4hdmi0` (o `vc4hdmi1`): «Errore sconosciuto 524» vuol dire che il Raspberry non rileva lo schermo su quella presa |
 | Satelliti e orari sbagliati | `timedatectl`: l'ora deve risultare sincronizzata |
 | «notifiche non configurate» | file mancante o scritto male; dopo ogni modifica riavviare `storm-monitor` |
 | «DATI FULMINI NON DISPONIBILI» | `journalctl -u storm-monitor -n 50`, righe «Fulmini EUMETSAT» |

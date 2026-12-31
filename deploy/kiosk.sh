@@ -5,6 +5,8 @@ set -uo pipefail
 
 URL=${STORM_URL:-http://localhost:8080/}
 MODE=${STORM_MODE:-1024x600@60Hz}
+# Ingrandimento della pagina: 1.8 in Full HD dà le proporzioni del pannello da 1024x600.
+SCALE=${STORM_SCALE:-1}
 # Vuoto: la prima uscita trovata. Per forzarla: STORM_OUTPUT=HDMI-A-1.
 OUTPUT=${STORM_OUTPUT:-}
 CHECK_EVERY_S=15
@@ -50,7 +52,7 @@ open_page() {
   exec chromium \
     --kiosk \
     --ozone-platform=wayland \
-    --force-device-scale-factor=1 \
+    --force-device-scale-factor="$SCALE" \
     --user-data-dir="$HOME/profile" \
     --disk-cache-size=52428800 \
     --no-first-run \
