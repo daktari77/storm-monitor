@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Installa o aggiorna Storm Monitor da questa cartella dei sorgenti. Ripetibile.
 #   sudo bash deploy/install.sh              installa o aggiorna
+#   sudo bash deploy/install.sh --headless   senza schermo: pagina solo dal browser di un altro computer
+#   sudo bash deploy/install.sh --screen     di nuovo con lo schermo
 #   sudo bash deploy/install.sh --rollback   torna alla versione precedente
 #   bash deploy/install.sh --check DIR       costruisce e prova in DIR, senza root
 # Non tocca le impostazioni (/var/lib/storm-monitor) né il contenuto di /etc/storm-monitor.
@@ -18,8 +20,9 @@ CHECK_PORT=8098
 HEALTH_TIMEOUT_S=90
 STABLE_S=6
 MIN_FREE_MB=1000
-PACKAGES=(python3-venv ca-certificates curl alsa-utils cage chromium chromium-sandbox
-  wlr-randr fonts-dejavu-core polkitd)
+PACKAGES=(python3-venv ca-certificates curl alsa-utils polkitd)
+SCREEN_PACKAGES=(cage chromium chromium-sandbox wlr-randr fonts-dejavu-core)
+HEADLESS=
 
 # Solo per i test: tutto sotto una cartella, senza root, pacchetti, utenti e systemd vero.
 TEST_DIR=${STORM_TEST_DIR:-}
@@ -72,6 +75,7 @@ check_port() {
 
 install_packages() {
   local package missing=()
+  [[ -n $HEADLESS ]] || PACKAGES+=("${SCREEN_PACKAGES[@]}")
   for package in "${PACKAGES[@]}"; do
     [[ $(dpkg-query -Wf '${db:Status-Status}' "$package" 2>/dev/null) == installed ]] \
       || missing+=("$package")
@@ -236,8 +240,18 @@ first_start() {
 
 kiosk_restarts() { "$SYSTEMCTL" show -p NRestarts --value storm-kiosk.service; }
 
+# Senza schermo: via il kiosk, torna il terminale su tty1. Le modifiche dell'utente restano.
+remove_kiosk() {
+  [[ -e $UNIT_DIR/storm-kiosk.service ]] || return 0
+  "$SYSTEMCTL" disable --now storm-kiosk.service \
+    && rm -f "$UNIT_DIR/storm-kiosk.service" \
+    && "$SYSTEMCTL" unmask --quiet getty@tty1.service \
+    && "$SYSTEMCTL" daemon-reload
+}
+
 # Riavviato ogni volta, così lo schermo carica la pagina della versione in uso.
 start_kiosk() {
+  if [[ -n $HEADLESS ]]; then remove_kiosk; return; fi
   # Se getty partisse su tty1, Conflicts fermerebbe il kiosk per sempre.
   install -D -m 0644 "$PREFIX/deploy/storm-kiosk.service" "$UNIT_DIR/storm-kiosk.service" \
     && "$SYSTEMCTL" mask --quiet getty@tty1.service \
@@ -284,11 +298,20 @@ offer_setup() {
 # Messaggio in $1; $2 vale «first» solo alla prima installazione.
 finish() {
   if ! start_kiosk; then
-    warn "Il servizio risponde, ma la pagina sullo schermo non parte. Vedi: journalctl -u storm-kiosk"
+    if [[ -n $HEADLESS ]]; then
+      warn "Il servizio risponde, ma la pagina sullo schermo non è stata tolta."
+    else
+      warn "Il servizio risponde, ma la pagina sullo schermo non parte. Vedi: journalctl -u storm-kiosk"
+    fi
     if [[ ${2:-} == first ]]; then say_setup_commands; fi
     exit 3
   fi
   say "$1"
+  if [[ -n $HEADLESS ]]; then
+    say "Senza schermo. Per usare la pagina, da un altro computer:"
+    say "  ssh -N -L $PORT:localhost:$PORT ${SUDO_USER:-UTENTE}@$(hostname).local"
+    say "e poi aprire http://localhost:$PORT"
+  fi
   if [[ ${2:-} == first ]]; then offer_setup; fi
 }
 
@@ -323,11 +346,15 @@ rollback() {
 
 main() {
   local action=install target
+  # Chi ha scelto di stare senza schermo ci resta anche dopo aggiornamenti e ritorni.
+  if [[ -d $PREFIX && ! -e $UNIT_DIR/storm-kiosk.service ]]; then HEADLESS=1; fi
   case "${1:-}" in
     "") ;;
+    --headless) HEADLESS=1 ;;
+    --screen) HEADLESS= ;;
     --rollback) action=rollback ;;
     --check) action=check; target=${2:?indicare una cartella} ;;
-    *) warn "Uso: $0 [--rollback | --check CARTELLA]"; exit 2 ;;
+    *) warn "Uso: $0 [--headless | --screen | --rollback | --check CARTELLA]"; exit 2 ;;
   esac
 
   if [[ $action == check ]]; then

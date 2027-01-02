@@ -21,12 +21,16 @@ Fulmini e terremoto M 4,7 sono simulati, la posizione è un punto generico a Rom
 ## Cosa serve
 
 - Raspberry Pi 4 con alimentatore e scheda SD.
-- Schermo touch HDMI da 1024×600, oppure una [TV](#usare-una-tv).
+- Schermo touch HDMI da 1024×600, oppure una [TV](#usare-una-tv). Si può anche fare
+  [senza schermo](#usare-il-monitor-senza-schermo).
 - Un altoparlante sulla presa jack, per l'allarme sonoro. Se lo schermo ha l'audio HDMI
   si può usare [quello](#far-uscire-lallarme-dallhdmi).
 - Raspberry Pi OS Lite a 64 bit (Debian 13).
 - Un account EUMETSAT gratuito, per i fulmini: registrarsi prima su <https://user.eumetsat.int>.
 - Facoltativo: Telegram sul telefono, per gli avvisi.
+
+Solo EUMETSAT e Telegram richiedono un account o un token. Le altre fonti (Protezione Civile, RainViewer,
+Open-Meteo, adsb.lol, CelesTrak, SatNOGS, INGV, USGS e NOAA) funzionano senza iscrizione né chiavi.
 
 ## Preparare la scheda SD
 
@@ -82,6 +86,32 @@ Sullo schermo, in Impostazioni:
    messaggio di prova».
 
 Dopo ogni avvio servono 45 minuti di osservazione prima che compaia «Sereno».
+
+## Usare il monitor senza schermo
+
+Il programma comprende già un server web: la pagina si apre dal browser di un altro computer. Senza
+schermo collegato, installare così:
+
+```bash
+sudo apt install -y git && git clone https://github.com/daktari77/storm-monitor && sudo bash storm-monitor/deploy/install.sh --headless
+```
+
+Non vengono installati Chromium e la pagina a schermo intero. Gli aggiornamenti mantengono la scelta; per
+tornare allo schermo: `sudo bash storm-monitor/deploy/install.sh --screen`.
+
+- **Solo guardare**, da un dispositivo della stessa rete: aprire `http://storm.local:8080`. Posizione
+  approssimata, niente nominativo, nessuna modifica.
+- **Usare tutto**, impostazioni e «Silenzia» compresi: dal proprio computer aprire un collegamento SSH
+  e lasciarlo aperto, poi andare su `http://localhost:8080`.
+
+  ```bash
+  ssh -N -L 8080:localhost:8080 UTENTE@storm.local
+  ```
+
+  Se la porta 8080 del computer è occupata, usare `-L 8081:localhost:8080` e aprire `http://localhost:8081`.
+
+**L'allarme suona dal Raspberry, non dal browser**: serve comunque un altoparlante collegato, oppure
+Telegram. Non aprire la porta 8080 verso Internet: la pagina non chiede una password.
 
 ## Usare una TV
 

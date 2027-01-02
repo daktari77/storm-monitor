@@ -37,6 +37,9 @@ Per aggiornare:
 git -C storm-monitor pull --ff-only && sudo bash storm-monitor/deploy/install.sh
 ```
 
+Con `--headless` non si installano Chromium e `storm-kiosk`; la scelta vale anche per gli aggiornamenti,
+finché non si usa `--screen`. L'assenza di `storm-kiosk.service` è ciò che la ricorda.
+
 Alla prima installazione, da un terminale, lo script propone di configurare EUMETSAT e Telegram.
 
 Chi sviluppa può invece copiare i sorgenti dal proprio computer. Gli stessi comandi installano e

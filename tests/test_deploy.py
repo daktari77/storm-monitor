@@ -419,6 +419,36 @@ def test_screen_failure_on_first_install_still_prints_the_commands(host):
     assert EUMETSAT in output and TELEGRAM in output
 
 
+def test_headless_choice_survives_updates_until_screen(host):
+    kiosk = host.folder / "units/storm-kiosk.service"
+
+    def calls() -> str:
+        return (host.folder / "calls").read_text()
+
+    first = host.install("--headless", version="1")
+    assert first.returncode == 0, first.stderr
+    assert "ssh -N -L" in first.stdout
+    assert host.install(version="2").returncode == 0
+    assert host.install("--rollback").returncode == 0
+    assert host.running()
+    assert not kiosk.exists()
+    assert "storm-kiosk" not in calls() and "getty" not in calls()
+
+    assert host.install("--screen", version="3").returncode == 0
+    assert kiosk.exists()
+    assert "restart storm-kiosk.service" in calls()
+
+
+def test_headless_removes_the_screen_page(host):
+    assert host.install(version="1").returncode == 0
+    assert host.install("--headless", version="2").returncode == 0
+    assert not (host.folder / "units/storm-kiosk.service").exists()
+    calls = (host.folder / "calls").read_text()
+    assert "disable --now storm-kiosk.service" in calls
+    assert "unmask --quiet getty@tty1.service" in calls
+    assert host.running()
+
+
 def test_guide_gives_the_real_install_command():
     guide = (DEPLOY.parent / "README.md").read_text()
     assert (
