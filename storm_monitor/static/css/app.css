@@ -215,6 +215,11 @@ body.attention .forecast { padding-left: 14px; }
 .forecast-hours .wet { color: var(--secondary); }
 .forecast-hours .windy { color: var(--primary); font-weight: 700; }
 
+/* Freccia: la scritta apre la previsione. Con i fulmini vicini lo spazio serve all'avviso. */
+.lightning .more { flex: none; width: 24px; height: 24px; color: var(--muted); transform: rotate(90deg); }
+.lightning.tight .more { width: 16px; height: 16px; margin-inline: -8px -6px; }
+.lightning[aria-expanded="true"] .more { transform: rotate(-90deg); }
+.lightning:is([data-display="attention"], [data-display="alarm"]) .more { display: none; }
 .lightning-lines { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .outlook { color: var(--text); font-size: 17px; font-weight: 700; line-height: 22px; }
 .air:not([hidden]) ~ .lightning:is([data-display="unavailable"], [data-display="observing"]) { font-size: 24px; }

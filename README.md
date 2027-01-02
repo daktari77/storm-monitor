@@ -208,6 +208,12 @@ sudo bash /opt/storm-monitor/deploy/install.sh --rollback
 
 Dettagli, registri e soluzioni ai problemi: [deploy/README.md](deploy/README.md).
 
+## Previsione delle prossime 24 ore
+
+Toccare la scritta dei fulmini in alto, quella con la freccia: in basso compaiono temperatura, pioggia e
+raffiche ora per ora. Le ore con un temporale possibile e le raffiche da 50 km/h in su sono in evidenza.
+Si chiude con un altro tocco. Con un allarme fulmini in corso non si apre.
+
 ## Allerta meteo
 
 Accanto allo stato dei fulmini compare l'allerta della Protezione Civile per la zona della stazione, oggi
