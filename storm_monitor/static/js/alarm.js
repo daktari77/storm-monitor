@@ -1,6 +1,6 @@
 // Allarme fulmini: testo della barra in alto, bordo di attenzione e banner.
 
-import { ageText, localTime } from "./format.js";
+import { ageText, localTime, stormTrendText } from "./format.js";
 
 const MISSING = "DATI FULMINI NON DISPONIBILI";
 const ALARM = 2;
@@ -45,7 +45,8 @@ export function lightningStatus(lightning, connection, elapsedMs = 0) {
   const near = () => lastStrikeText(lightning, elapsedMs) ?? "fulmini vicini";
   switch (lightning?.display) {
     case "clear":
-      return lightning.source_ok ? "Sereno" : MISSING;
+      if (!lightning.source_ok) return MISSING;
+      return lightning.data_until ? `Sereno, dati delle ${localTime(lightning.data_until)}` : "Sereno";
     case "observing":
       return `OSSERVAZIONE IN CORSO, ${Math.ceil(lightning.observing_left_s / 60)} min`;
     case "attention":
@@ -55,6 +56,22 @@ export function lightningStatus(lightning, connection, elapsedMs = 0) {
     default:
       return MISSING;
   }
+}
+
+/** Cosa fare durante l'attenzione, con la tendenza quando si conosce. */
+export function attentionAdvice(trend) {
+  const advice = "tacca ora le antenne, se è ancora lontano";
+  const moving = stormTrendText(trend);
+  return moving ? `${moving[0].toUpperCase()}${moving.slice(1)}: s${advice}` : `S${advice}`;
+}
+
+/** Età dell'ultimo fulmine, quanti ne sono caduti e come si muove il temporale. */
+export function alarmDetail(shown, elapsedMs, reduced = false) {
+  const known = typeof shown.last_distance_km === "number";
+  const age = known ? ageText(shown.last_age_s * 1000 + elapsedMs) : "Distanza non nota";
+  if (reduced || shown.drill) return age;
+  const count = shown.count > 1 && `${shown.count} fulmini in 30 min`;
+  return [age, count, stormTrendText(shown.trend)].filter(Boolean).join(", ");
 }
 
 /**
@@ -157,9 +174,7 @@ export function createAlarmView() {
     byId("alarm-distance").textContent = known ? distanceText(shown.last_distance_km) : "VICINO";
     byId("alarm-distance").classList.toggle("long", !known || shown.last_distance_km < 1);
     byId("alarm-direction").textContent = known ? (reduced ? point.short : point.long) : "";
-    byId("alarm-age").textContent = known
-      ? ageText(shown.last_age_s * 1000 + elapsedMs)
-      : "Distanza non nota";
+    byId("alarm-age").textContent = alarmDetail(shown, elapsedMs, reduced);
 
     const { lightning, settings } = state;
     const warnings = alarmWarnings(
@@ -184,6 +199,7 @@ export function createAlarmView() {
     const elapsedMs = now - receivedAt;
     const display = connection === "ok" ? lightning?.display : "unavailable";
     byId("lightning-text").textContent = lightningStatus(lightning, connection, elapsedMs);
+    byId("lightning-advice").textContent = attentionAdvice(lightning?.trend);
     byId("lightning").dataset.display = display ?? "unavailable";
     // Il bordo resta anche senza collegamento: l'ultimo stato noto era un'allerta.
     const attention = lightning?.display === "attention";

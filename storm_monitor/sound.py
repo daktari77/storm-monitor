@@ -20,7 +20,7 @@ KILL_TIMEOUT_S = 2
 REPEAT_EVERY_S = 120
 REPEAT_FOR_S = 600
 
-SoundName = Literal["alarm", "data_lost"]
+SoundName = Literal["attention", "alarm", "data_lost"]
 
 _log = logging.getLogger(__name__)
 

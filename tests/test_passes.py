@@ -106,11 +106,28 @@ def test_track_goes_from_rise_to_set():
         assert item.track[0][2] == pytest.approx(0, abs=0.1)
         assert item.track[-1][2] == pytest.approx(0, abs=0.1)
         assert max(p[2] for p in item.track) == pytest.approx(item.max_elevation, abs=0.5)
-        when, azimuth, elevation = item.track[len(item.track) // 2]
+        when, azimuth, elevation, _ = item.track[len(item.track) // 2]
         assert look_angle(ELEMENTS[ISS], LAT, LON, when) == pytest.approx(
             (azimuth, elevation), abs=0.1
         )
 
+
+
+def test_speed_matches_the_change_of_distance():
+    """Si avvicina, si ferma al punto più vicino e si allontana."""
+    item = next_passes({ISS: ELEMENTS[ISS]}, LAT, LON, START)[0]
+    speeds = [point[3] for point in item.track]
+    assert speeds[0] < -5 and speeds[-1] > 5
+    assert speeds == sorted(speeds)
+    satellite, place = passes._satellite(ELEMENTS[ISS]), passes.wgs84.latlon(LAT, LON)
+
+    def distance(when):
+        at = passes._timescale().from_datetime(when)
+        return (satellite - place).at(at).distance().km
+
+    for when, _, _, speed in item.track[::10]:
+        half = timedelta(seconds=0.5)
+        assert speed == pytest.approx(distance(when + half) - distance(when - half), abs=0.01)
 
 def test_short_pass_has_at_least_20_points():
     shortest = min(iss_passes(min_elevation=0), key=lambda p: p.set - p.rise)

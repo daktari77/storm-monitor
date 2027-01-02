@@ -309,5 +309,5 @@ def test_late_source_delays_clear_sky_and_all_clear():
     assert machine.recent_strikes(1300, 10) == []
     assert machine.last_strike(1300, 20) is not None
     assert machine.tick(2699) == []
-    assert machine.tick(2700) == [Event.ALARM_CLEARED]
+    assert machine.tick(2700) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
     assert machine.snapshot(2700).display == "clear"

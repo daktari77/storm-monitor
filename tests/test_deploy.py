@@ -292,6 +292,61 @@ def test_kiosk_recognises_current_mode(listing, expected):
     assert (result.returncode == 0) is expected
 
 
+PANEL = """HDMI-A-1 "Pannello (HDMI-A-1)"
+  Enabled: {}
+  Modes:
+    1024x600 px, 60.000000 Hz (current{})
+"""
+TV = """HDMI-A-2 "TV (HDMI-A-2)"
+  Enabled: {}
+  Modes:
+    1920x1080 px, 60.000000 Hz (preferred{})
+"""
+
+
+def set_modes(tmp_path, *listings, output=""):
+    """Comandi dati a wlr-randr da set_mode, chiamata una volta per ogni elenco di uscite."""
+    (tmp_path / "wlr-randr").write_text(
+        '#!/usr/bin/env bash\n'
+        f'if (($#)); then echo "$*" >> {tmp_path}/calls; else cat {tmp_path}/now; fi\n'
+    )
+    (tmp_path / "wlr-randr").chmod(0o755)
+    for i, listing in enumerate(listings):
+        (tmp_path / f"list-{i}").write_text(listing)
+    (tmp_path / "calls").touch()
+    steps = "; ".join(
+        f"cp {tmp_path}/list-{i} {tmp_path}/now; set_mode || exit 1" for i in range(len(listings))
+    )
+    subprocess.run(
+        ["bash", "-c", f'source "$1"; {steps}', "bash", DEPLOY / "kiosk.sh"],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin", "STORM_OUTPUT": output},
+        check=True,
+        timeout=10,
+    )
+    return (tmp_path / "calls").read_text().splitlines()
+
+
+def test_second_screen_plugged_in_later_is_turned_off(tmp_path):
+    panel, tv = PANEL.format("yes", ""), TV.format("yes", ", current")
+    # Anche se il secondo schermo compare per primo nell'elenco, la pagina non si sposta.
+    assert set_modes(tmp_path, panel, tv + panel) == ["--output HDMI-A-2 --off"]
+
+
+def test_chosen_output_wins_and_single_screen_is_left_alone(tmp_path):
+    panel, tv = PANEL.format("yes", ""), TV.format("yes", ", current")
+    calls = set_modes(tmp_path, panel + tv, output="HDMI-A-2")
+    assert calls[0].startswith("--output HDMI-A-2 --on") and calls[1:] == ["--output HDMI-A-1 --off"]
+    (tmp_path / "calls").unlink()
+    assert set_modes(tmp_path, panel, panel) == []
+
+
+def test_page_moves_only_while_its_screen_is_missing(tmp_path):
+    panel, tv = PANEL.format("yes", ""), TV.format("yes", ", current")
+    calls = set_modes(tmp_path, panel, tv, tv + panel)
+    assert calls[0].startswith("--output HDMI-A-2 --on")
+    assert calls[1:] == ["--output HDMI-A-2 --off"]
+
+
 @pytest.mark.parametrize(("env", "expected"), [({}, "1"), ({"STORM_SCALE": "1.8"}, "1.8")])
 def test_kiosk_page_scale(tmp_path, env, expected):
     for name, body in (("wlr-randr", "exit 1"), ("chromium", 'printf "%s\\n" "$@"')):

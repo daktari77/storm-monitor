@@ -79,9 +79,16 @@ button:disabled { background: none; color: var(--muted); border-style: dashed; }
 .pressure .icon { width: 24px; height: 24px; }
 .pressure[data-trend="rising"] .icon { transform: rotate(-45deg); }
 .pressure[data-trend="falling"] .icon { transform: rotate(45deg); }
+/* Un tocco apre la previsione. */
 .lightning {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  opacity: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -159,12 +166,46 @@ button:disabled { background: none; color: var(--muted); border-style: dashed; }
 .air-note { padding-top: 12px; color: var(--muted); font-size: 20px; }
 body.alarm-reduced .air-box { display: none; }
 
+/* --- Prossime 24 ore --- */
+
+/* Bassa, al posto della legenda: la stazione e i cerchi restano scoperti. */
+.forecast {
+  --names: 92px;
+  position: fixed;
+  z-index: 1500;
+  inset: auto var(--rail) var(--bar-bottom) 0;
+  padding: 4px 4px 5px 10px;
+  border-top: 2px solid var(--line);
+  background: var(--panel);
+  font-size: 16px;
+  line-height: 20px;
+}
+body:has(.forecast:not([hidden])) .legend { display: none; }
+/* Il bordo di attenzione non deve coprire la prima lettera. */
+body.attention .forecast { padding-left: 14px; }
+.forecast-title { position: relative; font-size: 17px; font-weight: 700; }
+.forecast.early .forecast-title { text-align: right; }
+#forecast-tomorrow { position: absolute; left: calc(var(--names) + (100% - var(--names)) * var(--column) / 24 + 5px); color: var(--muted); }
+.forecast-table:not([hidden]) { display: flex; }
+.forecast-names { flex: none; width: var(--names); color: var(--muted); }
+.forecast-names span, .forecast-hours span { display: block; white-space: nowrap; }
+.forecast-hours { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); text-align: center; }
+.forecast-hours div { border-left: 2px solid transparent; }
+.forecast-hours .tomorrow { border-color: var(--muted); }
+.forecast-hours .hour { color: var(--muted); }
+.forecast-hours .hour.storm { background: var(--primary); color: var(--on-color); font-weight: 700; }
+.forecast-hours .dry { color: var(--muted); }
+.forecast-hours .wet { color: var(--secondary); }
+.forecast-hours .windy { color: var(--primary); font-weight: 700; }
+
 .lightning-lines { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.outlook { color: var(--text); font-size: 18px; font-weight: 700; line-height: 22px; }
-.air:not([hidden]) ~ .lightning[data-display="unavailable"] { font-size: 26px; }
+.outlook { color: var(--text); font-size: 17px; font-weight: 700; line-height: 22px; }
+.air:not([hidden]) ~ .lightning:is([data-display="unavailable"], [data-display="observing"]) { font-size: 24px; }
 .lightning.tight, .air:not([hidden]) ~ .lightning.tight { font-size: 22px; line-height: 1; }
 .tight .lightning-lines { line-height: 22px; text-align: center; white-space: normal; text-wrap: balance; }
 .tight .outlook { font-size: 16px; line-height: 17px; }
+.advice { font-size: 17px; line-height: 22px; }
+.lightning:not([data-display="attention"]) .advice { display: none; }
 /* Con i fulmini vicini le previsioni non servono più. */
 :is([data-display="attention"], [data-display="alarm"]) .outlook { display: none; }
 .lightning[data-display="clear"] { font-weight: 400; }
@@ -203,7 +244,10 @@ body.attention::after {
 #alarm-distance { font-size: 172px; line-height: 0.95; }
 #alarm-distance.long { font-size: 120px; }
 #alarm-direction { font-size: 78px; }
-.alarm-age { font-size: 40px; line-height: 1.15; }
+.alarm-age { font-size: 34px; line-height: 1.15; }
+/* Con gli avvisi lo spazio manca: cede la distanza, non i pulsanti. */
+.alarm:not(.reduced):has(.alarm-warnings:not(:empty)) #alarm-distance { font-size: 132px; }
+.alarm-advice { font-size: 38px; font-weight: 700; line-height: 1.15; }
 .alarm-warnings { width: 100%; font-size: 24px; font-weight: 700; line-height: 1.15; }
 .alarm-warnings:not(:empty) { padding: 4px 10px; background: var(--on-color); color: var(--text); }
 .alarm-actions { align-self: stretch; display: flex; gap: 16px; }
@@ -226,7 +270,7 @@ body.attention::after {
   white-space: nowrap;
 }
 .alarm.reduced p { font-size: 28px; line-height: 1.15; }
-.alarm.reduced .alarm-title .icon { display: none; }
+.alarm.reduced .alarm-title .icon, .alarm.reduced .alarm-advice { display: none; }
 .alarm.reduced .alarm-where { flex-direction: row; gap: 8px; }
 .alarm.reduced #alarm-distance, .alarm.reduced #alarm-direction { font-size: inherit; line-height: inherit; }
 .alarm.reduced .alarm-warnings { grid-area: 2 / 1 / 3 / 4; max-width: 100%; padding-block: 0; font-size: 20px; overflow: hidden; text-overflow: ellipsis; }
@@ -311,7 +355,18 @@ nav button[aria-current], .gear[aria-current], .tabs [aria-selected="true"] {
   text-shadow: 0 0 2px var(--shadow), 0 0 3px var(--shadow);
   pointer-events: none;
 }
-.legend p { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+/* I tre livelli insieme fanno un bersaglio abbastanza alto senza ingrandire la legenda. */
+.legend-open { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; line-height: inherit; text-shadow: inherit; pointer-events: auto; }
+#quake-status { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+/* Di lato: la stazione e i cerchi restano scoperti. */
+.quake-list { position: absolute; z-index: 1000; inset: 0 0 0 auto; width: 320px; display: flex; flex-direction: column; border-left: 2px solid var(--line); background: var(--panel); font-size: 18px; }
+.quake-list[hidden] { display: none; }
+.quake-list > p { padding: 8px 12px; color: var(--muted); }
+.quake-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.quake-rows button { display: block; width: 100%; height: 64px; padding: 4px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 17px; font-weight: 400; line-height: 26px; text-align: left; }
+.quake-rows :is(strong, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.quake-rows strong { font-size: 21px; }
+.legend :is(p, .line) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
 .legend .age { display: flex; align-items: center; gap: 4px; }
 .wind-key:not([hidden]) { display: flex; gap: 14px; }
 .gust { width: 28px; height: 12px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
@@ -375,11 +430,12 @@ body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6)
 .city-name::before { content: ""; flex: none; width: 6px; height: 6px; background: currentColor; }
 .ring-label {
   color: var(--ring);
-  font-weight: 700;
+  font-size: 16px;
   text-align: center;
+  /* Il contorno scuro stacca la distanza da pioggia e fulmini senza coprire la mappa. */
+  text-shadow: 0 0 2px var(--shadow), 0 0 2px var(--shadow), 0 0 4px var(--shadow);
 }
-/* Il fondo scuro stacca la distanza da pioggia e fulmini. */
-.ring-label span { padding: 0 4px; background: var(--overlay); }
+.ring-label span { padding: 0 4px; }
 .qth-mark { color: var(--text); }
 .qth-mark .icon { width: 40px; height: 40px; display: block; filter: drop-shadow(0 0 2px var(--shadow)) drop-shadow(0 0 2px var(--shadow)); }
 
@@ -477,6 +533,9 @@ body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6)
 .radio-clocks { flex: none; display: flex; justify-content: space-between; padding: 2px 16px; border-bottom: 2px solid var(--line); white-space: nowrap; }
 .radio-clocks p { display: flex; align-items: baseline; gap: 10px; }
 .radio-clocks span { color: var(--muted); font-size: 22px; }
+.radio-clocks .radio-sun:not([hidden]) { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
+.radio-clocks .radio-sun span { display: flex; justify-content: space-between; gap: 10px; font-size: 20px; line-height: 27px; }
+.radio-sun b { color: var(--text); font-variant-numeric: tabular-nums; }
 .radio-clocks strong { font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
 .radio-body { flex: 1; min-height: 0; display: flex; }
 .radio-left { flex: none; display: flex; flex-direction: column; width: 560px; border-right: 2px solid var(--line); }
@@ -559,6 +618,8 @@ body.night .old-data { opacity: 0.75; }
 .panel-area { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 22px 6px; }
 .panel { flex: 1; min-height: 0; overflow-y: auto; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 90px; border-bottom: 1px solid var(--line); font-size: 26px; }
+.dense .row { min-height: 73px; }
+.dense .hint { padding-top: 8px; font-size: 19px; }
 .stepper { display: flex; align-items: center; }
 .stepper button { width: 80px; height: 68px; padding: 0; display: grid; place-items: center; }
 .stepper output { width: 142px; text-align: center; font-size: 36px; font-weight: 700; }

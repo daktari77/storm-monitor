@@ -101,7 +101,7 @@ async function startApp({ leaflet = true } = {}) {
       sockets.at(-1).onmessage({
         data: JSON.stringify({
           server_time: "2026-12-30T12:00:00Z", editable: true, night: false, clock_synced: true,
-          settings: { qth_lat: 41.5, qth_lon: 13.5, attention_km: 50, alarm_km: 20, air_limit: 60, satellites: [] },
+          settings: { qth_lat: 41.5, qth_lon: 13.5, attention_km: 50, alarm_km: 20, air_limit: 60, quake_min: 2, quake_km: 0, satellites: [] },
           quakes: [], feeds: {}, radar: {}, passes: {}, space_weather: {}, bands: null,
           ...changes,
           lightning: { ...lightning, ...changes.lightning },

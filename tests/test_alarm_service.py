@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import threading
+from datetime import UTC, datetime
 from datetime import time as local_time
 from pathlib import Path
 
@@ -16,12 +17,17 @@ from storm_monitor.lightning.service import AlarmService, DrillRefused, approxim
 from storm_monitor.notify import CLEARED_TEXT, LOST_TEXT
 from storm_monitor.settings import SettingsStore
 
+ATTENTION = (
+    "ATTENZIONE: fulmine a 40 km, direzione NO. "
+    "Stacca ora le antenne, se il temporale è ancora lontano."
+)
 QTH = (41.8958, 12.4583)
 NEAR, MID, FAR = (destination(*QTH, 315, km) for km in (12.4, 40, 200))
 
 
 class FakeSource:
     delay_s = 0
+    covered_until = None
 
     async def run(self, on_strike, on_status):
         self.strike, self.status = on_strike, on_status
@@ -155,7 +161,7 @@ async def test_alarm_on_screen_sound_and_phone(start):
     assert state["last_bearing_deg"] == pytest.approx(315, abs=1)
     assert rig.sound.played == [("alarm", 70)]
     assert rig.notifier.sent == [
-        "⚡ ALLARME: fulmine a 12 km, direzione NO. Stacca le antenne se puoi farlo in sicurezza."
+        "⚡ ALLARME: fulmine a 12 km, direzione NO. Non toccare antenne e cavi."
     ]
 
 
@@ -204,20 +210,63 @@ async def test_clear_stops_the_sound(start):
     assert rig.sound.stopped == ["alarm"]
 
 
-async def test_attention_has_no_sound(start):
-    rig = await start()
+async def test_attention_sounds_once_and_warns_the_phone(start):
+    rig = await start(volume=70)
+    await rig.strike(MID)
     await rig.strike(MID)
     await rig.advance(200)
     assert rig.state["display"] == "attention"
-    assert rig.sound.played == []
+    assert rig.sound.played == [("attention", 70)]
+    assert rig.notifier.sent == [ATTENTION]
 
 
-async def test_no_notification_for_attention_only(start):
+async def test_attention_respects_the_night_choice(start):
+    rig = await start(night_sound=False)
+    rig.time = local_time(2, 0)
+    await rig.strike(MID)
+    assert rig.sound.played == [] and rig.notifier.sent == [ATTENTION]
+
+
+async def test_end_of_attention_is_announced(start):
     rig = await start()
     await rig.strike(MID)
     await rig.advance(1900)
     assert rig.state["display"] == "clear"
-    assert rig.notifier.sent == []
+    assert rig.notifier.sent == [ATTENTION, CLEARED_TEXT]
+
+
+async def test_alarm_falling_to_attention_is_not_cleared_yet(start):
+    rig = await start()
+    await rig.strike(NEAR)
+    await rig.advance(600)
+    await rig.strike(MID)
+    await rig.advance(1300)
+    assert rig.state["display"] == "attention"
+    assert len(rig.notifier.sent) == 1 and CLEARED_TEXT not in rig.notifier.sent
+    assert "attention" not in [name for name, _ in rig.sound.played]
+    await rig.advance(600)
+    assert rig.state["display"] == "clear" and rig.notifier.sent[1:] == [CLEARED_TEXT]
+
+
+async def test_pending_attention_message_is_dropped_by_an_alarm(start):
+    """Con l'allarme in corso non deve arrivare l'invito ad andare alle antenne."""
+    rig = await start()
+    rig.notifier.blocked = True
+    await rig.strike(MID)
+    await rig.strike(NEAR)
+    rig.notifier.blocked = False
+    await rig.settle()
+    assert len(rig.notifier.sent) == 1 and "ALLARME" in rig.notifier.sent[0]
+
+
+async def test_restored_attention_is_silent_and_then_cleared(start, tmp_path):
+    record = {"level": 1, "silenced": False, "delivered": False, "informed": True}
+    (tmp_path / "alarm.json").write_text(json.dumps(record))
+    rig = await start()
+    await rig.advance(10)
+    assert rig.sound.played == [] and rig.notifier.sent == []
+    await rig.advance(1900)
+    assert rig.notifier.sent == [CLEARED_TEXT]
 
 
 async def test_night_sound_off(start):
@@ -257,7 +306,7 @@ async def test_banner_shows_the_strike_that_supports_the_alarm(start):
     await rig.strike(MID)
     await rig.strike(NEAR, age_s=30)
     assert rig.state["last_distance_km"] == pytest.approx(12.4, abs=0.01)
-    assert "12 km" in rig.notifier.sent[0]
+    assert "12 km" in rig.notifier.sent[-1]
 
 
 async def test_reason_for_a_mute_alarm(start):
@@ -334,7 +383,12 @@ async def test_level_survives_restart(start):
     rig = await start()
     await rig.strike(NEAR)
     await stop(rig)  # il salvataggio in corso viene completato
-    assert json.loads(rig.path.read_text()) == {"level": 2, "silenced": False, "delivered": True}
+    assert json.loads(rig.path.read_text()) == {
+        "level": 2,
+        "silenced": False,
+        "delivered": True,
+        "informed": True,
+    }
     again = await start(online=False)
     assert again.state["level"] == Level.ALARM
     await again.advance(1)
@@ -347,7 +401,7 @@ async def test_level_survives_restart(start):
 
 
 STILL_ACTIVE = (
-    "⚡ ALLARME ancora attivo dopo un riavvio. Stacca le antenne se puoi farlo in sicurezza."
+    "⚡ ALLARME ancora attivo dopo un riavvio. Non toccare antenne e cavi."
 )
 
 
@@ -359,7 +413,7 @@ async def test_undelivered_alarm_is_sent_after_restart(start):
     assert json.loads(rig.path.read_text())["delivered"] is False
     again = await start()
     assert again.notifier.sent == [STILL_ACTIVE]
-    await again.saved(level=2, silenced=False, delivered=True)
+    await again.saved(level=2, silenced=False, delivered=True, informed=True)
     await stop(again)
     third = await start()
     assert third.notifier.sent == []
@@ -414,14 +468,14 @@ async def test_drill_message_does_not_count_as_delivered(start):
     await rig.settle()
     assert len(rig.notifier.sent) == 1
     await rig.advance(31)
-    await rig.saved(level=0, silenced=False, delivered=False)
+    await rig.saved(level=0, silenced=False, delivered=False, informed=False)
 
 
 async def test_silence_survives_restart(start):
     rig = await start()
     await rig.strike(NEAR)
     rig.service.silence()
-    await rig.saved(level=2, silenced=True, delivered=True)
+    await rig.saved(level=2, silenced=True, delivered=True, informed=True)
     await stop(rig)
     again = await start()
     await again.advance(300)
@@ -431,7 +485,7 @@ async def test_silence_survives_restart(start):
 async def test_attention_survives_restart(start):
     rig = await start()
     await rig.strike(MID)
-    await rig.saved(level=1, silenced=False, delivered=False)
+    await rig.saved(level=1, silenced=False, delivered=False, informed=True)
     await stop(rig)
     again = await start(online=False)
     assert again.state["display"] == "attention"
@@ -502,10 +556,10 @@ async def test_saved_only_when_level_silence_or_delivery_change(start, monkeypat
     await rig.advance(1800)
     await asyncio.sleep(0.05)
     assert writes == [
-        {"level": 2, "silenced": False, "delivered": False},
-        {"level": 2, "silenced": False, "delivered": True},
-        {"level": 2, "silenced": True, "delivered": True},
-        {"level": 0, "silenced": False, "delivered": False},
+        {"level": 2, "silenced": False, "delivered": False, "informed": False},
+        {"level": 2, "silenced": False, "delivered": True, "informed": True},
+        {"level": 2, "silenced": True, "delivered": True, "informed": True},
+        {"level": 0, "silenced": False, "delivered": False, "informed": False},
     ]
 
 
@@ -529,7 +583,7 @@ async def test_full_disk_does_not_stop_the_alarm(start, monkeypatch, caplog):
     assert rig.state["display"] == "alarm" and len(alarms(rig)) == 2
     disk["full"] = False
     await rig.advance(service_module.SAVE_RETRY_S)
-    await rig.saved(level=2, silenced=False, delivered=True)
+    await rig.saved(level=2, silenced=False, delivered=True, informed=True)
 
 
 async def test_any_save_error_is_retried(start, monkeypatch, caplog):
@@ -548,7 +602,7 @@ async def test_any_save_error_is_retried(start, monkeypatch, caplog):
             await asyncio.sleep(0.005)
     broken = False
     await rig.advance(service_module.SAVE_RETRY_S)
-    await rig.saved(level=2, silenced=False, delivered=True)
+    await rig.saved(level=2, silenced=False, delivered=True, informed=True)
 
 
 async def test_shutdown_does_not_wait_forever_for_the_disk(start, monkeypatch):
@@ -976,3 +1030,21 @@ async def test_lan_view_of_a_drill_does_not_reveal_the_position(start):
     state = rig.service.state(precise=False)
     assert state["strikes"] == []
     assert state["drill_alarm"]["last_distance_km"] == 10.0
+
+
+async def test_data_time_is_shown_only_with_a_working_source(start):
+    rig = await start(online=False)
+    rig.source.covered_until = datetime(2026, 7, 1, 11, 50, tzinfo=UTC)
+    assert rig.state["data_until"] is None
+    rig.source.status(True)
+    assert rig.state["data_until"] == "2026-07-01T11:50:00+00:00"
+
+
+async def test_trend_and_count_reach_the_page(start):
+    rig = await start()
+    assert (rig.state["trend"], rig.state["count"]) == (None, 0)
+    for km in (60, 61, 62):
+        await rig.strike(destination(*QTH, 315, km), age_s=900)
+    for km in (40, 41, 42):
+        await rig.strike(destination(*QTH, 315, km))
+    assert (rig.state["trend"], rig.state["count"]) == ("closer", 3)

@@ -4,6 +4,7 @@ import { createAirMap } from "./airmap.js";
 import { addBasemap, themeColor } from "./basemap.js";
 import { ageText, localTime, quakeDataStatus } from "./format.js";
 import { latLonToLocator } from "./locator.js";
+import { createQuakeList } from "./quakes.js";
 import { createRadar } from "./radar.js";
 import { createWind } from "./wind.js";
 
@@ -129,6 +130,7 @@ export function createMapPage() {
   let night = null;
   let drawnPosition = "";
   let drawnQuakes = "";
+  const quakeMarkers = new Map();
   let drawnStrikes = "";
   let lightning = null;
   let pick = null;
@@ -170,15 +172,15 @@ export function createMapPage() {
     const { attention_km, alarm_km } = thresholds;
     // Le scritte stanno fuori dai cerchi, una sotto e una sopra, per non toccarsi.
     const rings = [
-      { km: attention_km, dashArray: "8 7", side: -1, iconAnchor: [35, -2] },
+      { km: attention_km, dashArray: "3 6", side: -1, iconAnchor: [35, -2] },
       { km: alarm_km, dashArray: null, side: 1, iconAnchor: [35, 24] },
     ];
     const center = map.project(qth);
     for (const { km, dashArray, side, iconAnchor } of rings) {
-      // Sotto ogni cerchio un bordo scuro, che lo stacca dalla pioggia dello stesso colore.
+      // Linea sottile e velata, per non coprire la mappa; l'alone scuro la stacca dalla pioggia.
       for (const line of [
-        { color: themeColor("--shadow"), weight: 6, opacity: 0.55 },
-        { color: themeColor("--ring"), weight: 2, dashArray },
+        { color: themeColor("--shadow"), weight: 4, opacity: 0.25 },
+        { color: themeColor("--ring"), weight: 1.5, opacity: 0.7, dashArray },
       ]) {
         L.circle(qth, { radius: km * 1000, fill: false, interactive: false, ...line }).addTo(position);
       }
@@ -196,10 +198,11 @@ export function createMapPage() {
 
   function drawQuakes(quakes, now) {
     quakeLayer.clearLayers();
+    quakeMarkers.clear();
     // Prima i più vecchi, così i recenti restano sopra.
     for (const quake of quakes.toReversed()) {
       const { color, fillOpacity } = quakeAge(now - Date.parse(quake.time));
-      L.circleMarker([quake.lat, quake.lon], {
+      const marker = L.circleMarker([quake.lat, quake.lon], {
         renderer: quakeRenderer,
         radius: quakeRadius(quake.magnitude),
         color: themeColor(color),
@@ -211,8 +214,18 @@ export function createMapPage() {
           maxWidth: 520,
         })
         .addTo(quakeLayer);
+      quakeMarkers.set(quake.id, marker);
     }
   }
+
+  /** Dall'elenco: porta al centro il terremoto e ne apre il riquadro. */
+  function showQuake({ id, lat, lon }) {
+    byId("layer-quakes").setAttribute("aria-pressed", "true");
+    showQuakes();
+    map.setView([lat, lon], map.getZoom());
+    quakeMarkers.get(id)?.openPopup();
+  }
+  const quakeList = createQuakeList(showQuake);
 
   function drawStrikes(strikes) {
     strikeLayer.clearLayers();
@@ -272,7 +285,14 @@ export function createMapPage() {
     drawnStrikes = strikesKey;
     showStrikes();
 
-    byId("quake-status").textContent = quakeStatusText(quakeDataStatus(state.feeds));
+    const quakeData = quakeDataStatus(state.feeds);
+    byId("quake-status").textContent = quakeStatusText(quakeData);
+    quakeList.update({
+      quakes: state.quakes,
+      settings: { quake_min: settings.quake_min, quake_km: settings.quake_km },
+      missing: quakeData.kind === "missing",
+      now,
+    });
     // Con i fulmini vicini serve la pioggia: il livello dell'aria si chiude e non si apre.
     const danger = ["attention", "alarm"].includes(lightning.display);
     byId("layer-air").hidden = danger;
@@ -346,6 +366,7 @@ export function createMapPage() {
   /** Rimette la vista di partenza: QTH al centro, la pioggia e gli altri livelli accesi. */
   function reset() {
     if (pick) return;
+    quakeList.close();
     recenter();
     showAirMap(false);
     for (const id of ["layer-quakes", "layer-lightning"]) {
@@ -366,6 +387,7 @@ export function createMapPage() {
     update,
     hide() {
       radar.setShown(false);
+      quakeList.close();
       finishPick(undefined);
     },
     pickPoint,

@@ -118,7 +118,10 @@ Barra inferiore fissa, a icone: Mappa, Aerei, Satelliti, Radio. Le Impostazioni 
 - Vento in piccole frecce, senza pulsante: nella colonna non c'è posto per un altro da 60 px.
 - Radar animato sull'ultima ora. Dopo un riavvio la sequenza si ricostruisce chiedendo i fotogrammi passati **[C]**.
 - Fulmini degli ultimi 30 minuti, colorati per età **[C]**.
-- Terremoti delle ultime 24 ore: Italia e dintorni da M 2.0, mondo da M 5.0. Raggio per magnitudo, colore per età **[P]**.
+- Terremoti delle ultime 24 ore: Italia e dintorni da M 2.0, mondo da M 5.0. Raggio per magnitudo, colore per età **[P]**. Magnitudo minima e distanza massima si scelgono nelle impostazioni. Toccando la riga della legenda si apre l'elenco, a lato; toccando un terremoto la mappa ci si centra.
+- Terremoto da M 4 entro 300 km nell'ultima ora: striscia senza suono, «già avvenuto», con «Chiudi». Precede l'avviso dei passaggi e cede il posto all'allarme.
+- **La mappa ha sempre il risalto maggiore [U]:** nessun riquadro nuovo sempre visibile; quelli aperti a richiesta lasciano scoperti la stazione e i cerchi delle soglie.
+- Previsione delle prossime 24 ore **[U]**: si apre toccando lo stato dei fulmini, in una fascia bassa al posto della legenda. Ora per ora temperatura, pioggia, raffiche e rischio di temporale. Durante un allarme non si apre.
 
 ### Aerei
 
@@ -132,10 +135,11 @@ Barra inferiore fissa, a icone: Mappa, Aerei, Satelliti, Radio. Le Impostazioni 
 - Polar plot, azimut ed elevazione in tempo reale, countdown, frequenze.
 - ISS sempre inclusa; gli altri scelti dall'utente da una lista. Selezione iniziale: solo ISS **[C]**.
 - Avviso visivo discreto 5 minuti prima. Nessun suono.
+- Durante il passaggio la frequenza di discesa è corretta per l'effetto Doppler.
 
 ### Radio [P]
 
-- Ora UTC e locale, locator.
+- Ora UTC e locale, alba e tramonto, locator.
 - Mappa del mondo con greyline e posizione dell'ISS.
 - SFI, K, A, SSN e classe dei raggi X.
 - Previsione NOAA del Kp a 3 giorni **[U]**.
@@ -158,11 +162,13 @@ Le condizioni per banda sono una stima semplice da SFI e K, con regole documenta
 |---|---|---|
 | Osservazione in corso | Fonte attiva da meno di 30 min continui, nessun fulmine entro 50 km | Scritta «OSSERVAZIONE IN CORSO» con minuti mancanti |
 | Sereno | Fonte attiva da almeno 30 min continui, nessun fulmine entro 50 km negli ultimi 30 min | Nessuno |
-| Attenzione | Fulmine entro 50 km | Bordo giallo, distanza e direzione dell'ultimo fulmine |
-| Allarme | Fulmine entro 20 km | Banner rosso a tutto schermo, suono, pulsante «Silenzia» |
+| Attenzione | Fulmine entro 50 km | Bordo giallo, distanza e direzione dell'ultimo fulmine, tendenza, «Stacca ora le antenne, se è ancora lontano», un suono breve |
+| Allarme | Fulmine entro 20 km | Banner rosso a tutto schermo, «Non toccare antenne e cavi», suono, pulsante «Silenzia» |
 | Dati assenti | Fonte non autorizzata, scollegata o senza segnali di vita | Scritta «DATI FULMINI NON DISPONIBILI» |
 
 - **Suono [U]:** 10 secondi all'inizio, ripetuto ogni 2 minuti fino a «Silenzia», per 10 minuti al massimo. Di notte è identico, salvo disattivazione nelle impostazioni.
+- **Attenzione [U]:** un solo suono breve e un messaggio, al suo inizio. Nessun avviso quando si scende da allarme ad attenzione, né dopo un riavvio.
+- **Tendenza:** confronta i 3 fulmini più vicini degli ultimi due intervalli di 10 minuti. Con meno di 3 fulmini per intervallo non compare. Soglie e cessato allarme non ne dipendono.
 - **Riavvio [U]:** attenzione e allarme si salvano su disco a ogni cambio di stato, con l'ora dell'ultimo fulmine, e si ripristinano. Il cessato allarme richiede 30 minuti di osservazione continua dopo il riavvio o la riconnessione.
 - **Dati persi durante attenzione o allarme [U]:** un suono breve e diverso, una sola volta per interruzione, dopo 60 secondi senza fonte **[C]**.
 - L'allarme cessa dopo 30 minuti senza fulmini entro 20 km. Ogni nuovo fulmine fa ripartire il conteggio.
@@ -178,7 +184,7 @@ Le condizioni per banda sono una stima semplice da SFI e K, con regole documenta
 
 Canale: un bot Telegram dell'utente, proposto come esempio e accettato **[P]**. Il backend invia soltanto: non accetta comandi dal telefono **[C]**.
 
-- Messaggi: inizio allarme con distanza e direzione, cessato allarme, dati persi durante attenzione o allarme **[C]**. Nessun messaggio per la sola attenzione, né per ogni singolo fulmine.
+- Messaggi: inizio attenzione e inizio allarme con distanza e direzione, cessato allarme, dati persi durante attenzione o allarme **[U]**. Il cessato allarme si invia solo quando finisce anche l'attenzione: prima farebbe ricollegare le antenne troppo presto. Nessun messaggio per ogni singolo fulmine.
 - I messaggi non contengono locator o coordinate.
 - Se l'invio fallisce si riprova per 10 minuti. L'errore compare sullo schermo. Un avviso di allarme ormai cessato non si invia in ritardo.
 - Il token del bot sta in un file leggibile solo dal servizio, fuori dal repository, e non compare mai nella pagina o nei log. Si configura via SSH.

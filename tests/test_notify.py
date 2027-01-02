@@ -74,9 +74,9 @@ def make(tmp_path):
 def test_messages():
     assert alarm_text(12.4, 315) == (
         "⚡ ALLARME: fulmine a 12 km, direzione NO. "
-        "Stacca le antenne se puoi farlo in sicurezza."
+        "Non toccare antenne e cavi."
     )
-    assert CLEARED_TEXT == "Cessato allarme: nessun fulmine entro la soglia da 30 minuti."
+    assert CLEARED_TEXT == "Cessato allarme: nessun fulmine entro la soglia di attenzione da 30 minuti."
     assert LOST_TEXT == (
         "Dati fulmini interrotti durante un'allerta. Assenza di avvisi non significa sereno."
     )
@@ -84,7 +84,7 @@ def test_messages():
 
 def test_message_after_a_restart():
     assert getattr(notify, "STILL_ACTIVE_TEXT", None) == (
-        "⚡ ALLARME ancora attivo dopo un riavvio. Stacca le antenne se puoi farlo in sicurezza."
+        "⚡ ALLARME ancora attivo dopo un riavvio. Non toccare antenne e cavi."
     )
 
 

@@ -13,25 +13,27 @@ const SAVE_DELAY_MS = 600;
 const ROW_PX = 66;
 const CHOICE_COLUMNS = 3;
 const FREQUENCY_ROWS = 3;
+const LIGHT_KM_S = 299_792.458;
 const POLAR_RADIUS = 100;
 
 const byId = (id) => document.getElementById(id);
 
 // --- Calcoli ---
 
-/** Azimut ed elevazione a un istante, fra i punti [ms, azimut, elevazione]; null se fuori. */
+/** Direzione e velocità radiale a un istante, fra i punti [ms, azimut, elevazione, km/s]; null se fuori. */
 export function positionAt(track, ms) {
   const next = track.findIndex(([time]) => time >= ms);
   if (next < 0 || ms < track[0][0]) return null;
-  const [time, azimuth, elevation] = track[next];
-  if (time === ms) return { azimuth, elevation };
-  const [time0, azimuth0, elevation0] = track[next - 1];
+  const [time, azimuth, elevation, speed] = track[next];
+  if (time === ms) return { azimuth, elevation, speed };
+  const [time0, azimuth0, elevation0, speed0] = track[next - 1];
   const part = (ms - time0) / (time - time0);
   // Attraverso il nord si gira dalla parte più corta.
   const turn = ((azimuth - azimuth0 + 540) % 360) - 180;
   return {
     azimuth: (azimuth0 + turn * part + 360) % 360,
     elevation: elevation0 + (elevation - elevation0) * part,
+    speed: speed0 + (speed - speed0) * part,
   };
 }
 
@@ -57,6 +59,20 @@ export function frequencyText(hertz) {
   return (hertz / 1e6).toLocaleString("it-IT", {
     minimumFractionDigits: 3,
     maximumFractionDigits: 4,
+    useGrouping: false,
+  });
+}
+
+/** Frequenza di discesa da sintonizzare: più alta in avvicinamento, più bassa in allontanamento. */
+export const dopplerHz = (hertz, speed) => hertz && hertz * (1 - speed / LIGHT_KM_S);
+
+/** Frequenza che cambia ogni secondo: cifre fisse, perché la colonna non si muova. */
+export function movingFrequencyText(hertz) {
+  if (!hertz) return "–";
+  const digits = hertz < 1e9 ? 4 : 3;
+  return (hertz / 1e6).toLocaleString("it-IT", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
     useGrouping: false,
   });
 }
@@ -420,6 +436,7 @@ export function createSatellitesPage() {
           item.mode ?? "–",
         ];
         for (const text of cells) row.insertCell().append(element("span", text));
+        row.dataset.downlink = item.downlink_hz ?? "";
         return row;
       }),
     );
@@ -461,6 +478,13 @@ export function createSatellitesPage() {
     const position = positionAt(pass.track, now);
     byId("sat-live").hidden = !position;
     byId("polar-now").toggleAttribute("hidden", !position);
+    byId("sat-downlink").textContent = position ? "Discesa ora" : "Discesa";
+    for (const row of byId("sat-frequencies").children) {
+      const hertz = Number(row.dataset.downlink);
+      row.cells[2].firstChild.textContent = position
+        ? movingFrequencyText(dopplerHz(hertz, position.speed))
+        : frequencyText(hertz);
+    }
     if (!position) return;
     byId("sat-live").textContent = `Azimut ${Math.round(position.azimuth) % 360}°, elev. ${degrees(position.elevation)}`;
     moveTo(byId("polar-now"), polarPoint(position.azimuth, position.elevation, POLAR_RADIUS));
@@ -481,7 +505,7 @@ export function createSatellitesPage() {
   let alarmActive = false;
 
   function renderNotice() {
-    // Con un allarme sullo schermo tutto lo spazio è suo.
+    // Un allarme o un terremoto forte hanno la precedenza sui passaggi.
     announced = alarmActive ? null : passNotice(data.passes, now, closed);
     byId("pass-notice").hidden = !announced;
     if (!announced) return;

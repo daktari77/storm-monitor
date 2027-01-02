@@ -2,12 +2,13 @@
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 
 import httpx
 
 from storm_monitor.feeds import fetch_bytes
+from storm_monitor.geo import bearing_deg, distance_km
 
 INGV_URL = "https://webservices.ingv.it/fdsnws/event/1/query"
 USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
@@ -20,6 +21,10 @@ ITALY_LAT = (35.0, 48.0)
 ITALY_LON = (6.0, 19.0)
 ITALY_MIN_MAGNITUDE = 2.0
 WORLD_MIN_MAGNITUDE = 5.0
+# Terremoti da segnalare con un avviso.
+STRONG_MAGNITUDE = 4.0
+STRONG_KM = 300
+STRONG_AGE = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -123,6 +128,41 @@ def merge_quakes(ingv: list[Quake], usgs: list[Quake], now: datetime) -> list[Qu
     chosen += [q for q in usgs if not _in_italy(q) and q.magnitude >= WORLD_MIN_MAGNITUDE]
     recent = [q for q in chosen if now - q.time <= MAX_AGE]
     return sorted(recent, key=lambda q: q.time, reverse=True)
+
+
+def locate(quakes: list[Quake], place: tuple[float, float] | None) -> list[dict]:
+    """Terremoti con distanza e direzione dal luogo; None se il luogo manca."""
+    return [
+        {
+            **asdict(q),
+            "distance_km": place and distance_km(*place, q.lat, q.lon),
+            "bearing_deg": place and bearing_deg(*place, q.lat, q.lon),
+        }
+        for q in quakes
+    ]
+
+
+def filter_quakes(located: list[dict], min_magnitude: float, within_km: int) -> list[dict]:
+    """Solo quelli richiesti; `within_km` a 0, o senza posizione, vale qualunque distanza."""
+    return [
+        q
+        for q in located
+        if q["magnitude"] >= min_magnitude
+        and (not within_km or q["distance_km"] is None or q["distance_km"] <= within_km)
+    ]
+
+
+def strong_quake(located: list[dict], now: datetime) -> dict | None:
+    """Il più forte tra quelli recenti e vicini; non dipende dal filtro scelto."""
+    near = [
+        q
+        for q in located
+        if q["magnitude"] >= STRONG_MAGNITUDE
+        and q["distance_km"] is not None
+        and q["distance_km"] <= STRONG_KM
+        and now - q["time"] <= STRONG_AGE
+    ]
+    return max(near, key=lambda q: q["magnitude"], default=None)
 
 
 async def fetch_ingv(client: httpx.AsyncClient) -> list[Quake]:

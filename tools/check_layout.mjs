@@ -99,6 +99,16 @@ const QUAKES = [
   { id: "a", lat: 42.4, lon: 13.3, magnitude: 3.4, depth_km: 9.6, place: "5 km NO L'Aquila (AQ)" },
   { id: "b", lat: 40.8, lon: 14.1, magnitude: 2.1, depth_km: 2.3, place: "Campi Flegrei" },
 ].map((quake, i) => ({ ...quake, time: minutesAgo(30 + i * 500) }));
+/** Elenco più lungo dello schermo, con il caso di testo più largo in testa. */
+const QUAKE_LIST = Array.from({ length: 14 }, (_, i) => ({
+  ...QUAKES[i % 2],
+  id: `elenco-${i}`,
+  magnitude: i ? 2 + i / 10 : 4.6,
+  place: i ? QUAKES[i % 2].place : "Costa Calabra sud-occidentale (Reggio di Calabria)",
+  distance_km: i ? 40 * i : 249.6,
+  bearing_deg: 315,
+  time: minutesAgo(12 + i * 95),
+}));
 
 const AIR = {
   aqi: 40, level: "fair", pm2_5: 12.9, pm10: 17.8, nitrogen_dioxide: 8.4, ozone: 61, time: minutesAgo(20),
@@ -135,8 +145,8 @@ const MANY_STRIKES = {
   })),
 };
 
-const attention = { display: "attention", level: 1, ...FAR_STRIKE };
-const alarm = { display: "alarm", level: 2, id: "allarme", ...NEAR_STRIKE };
+const attention = { display: "attention", level: 1, trend: "closer", ...FAR_STRIKE };
+const alarm = { display: "alarm", level: 2, id: "allarme", count: 124, trend: "away", ...NEAR_STRIKE };
 const down = { source_ok: false };
 const muted = { sound: { error: null, problem: "off" } };
 const broken = { sound: { error: "aplay terminato con codice 1", problem: "unavailable" } };
@@ -201,6 +211,16 @@ const OUTLOOK = { storm_from: inHours(3), gust_from: inHours(5), gust_kmh: 105, 
 // La riga più lunga possibile: due cifre per ogni ora.
 const at23 = new Date(new Date().setHours(23, 0, 0, 0)).toISOString();
 const LONGEST = { storm_from: inHours(-1), gust_from: inHours(-1), gust_kmh: 55, peak_from: at23, peak_kmh: 105 };
+/** Previsione che comincia all'ora data: temporali, raffiche forti e valori larghi. */
+const forecastFrom = (hour) => Array.from({ length: 24 }, (_, i) => ({
+  start: new Date(new Date().setHours(hour + i, 0, 0, 0)).toISOString(),
+  storm: i > 4 && i < 9,
+  gust_kmh: i > 4 && i < 9 ? 105 : 18 + i,
+  rain_mm: i > 4 && i < 9 ? 3.4 * (i - 3) : 0,
+  temperature_c: 9 - i,
+  wind_kmh: 24,
+  wind_deg: 315,
+}));
 const noPosition = { qth_lat: null, qth_lon: null };
 
 // Passaggi: [satellite, minuti all'inizio, durata, elevazione massima, da, a].
@@ -284,6 +304,19 @@ const SCREENS = [
   { name: "mappa-livello-aria-avviso", page: "map", passes: { shift: -38 }, steps: [tap("#layer-air")] },
   { name: "mappa-aria-assente", page: "map", state: { air: null, outlook: LONGEST } },
   { name: "ridotto-aria", page: "map", lightning: alarm, steps: [reduce] },
+  { name: "terremoti", page: "map", quakes: QUAKE_LIST, steps: [tap("#quake-open")] },
+  { name: "terremoti-soglie-larghe", page: "map", quakes: QUAKE_LIST, settings: { attention_km: 80, alarm_km: 40, quake_km: 1000, quake_min: 2.5 }, state: { night: true }, steps: [tap("#quake-open")] },
+  { name: "terremoti-nessuno", page: "map", quakes: [], steps: [tap("#quake-open")] },
+  { name: "terremoti-scelto", page: "map", quakes: QUAKE_LIST, steps: [tap("#quake-open"), tap("#quake-rows button")] },
+  { name: "terremoto-forte", page: "map", state: { quake_notice: QUAKE_LIST[0] }, passes: { shift: -38 } },
+  { name: "terremoto-forte-attenzione", page: "map", lightning: attention, state: { quake_notice: QUAKE_LIST[0] } },
+  { name: "previsione", page: "map", state: { forecast: forecastFrom(13), outlook: OUTLOOK }, steps: [tap("#lightning")] },
+  { name: "previsione-mezzanotte-vicina", page: "map", state: { forecast: forecastFrom(22) }, steps: [tap("#lightning")] },
+  { name: "previsione-notte", page: "map", state: { forecast: forecastFrom(23), night: true }, steps: [tap("#lightning")] },
+  { name: "previsione-assente", page: "map", state: { forecast: null }, steps: [tap("#lightning")] },
+  { name: "previsione-attenzione", page: "map", lightning: attention, state: { forecast: forecastFrom(0) }, steps: [tap("#lightning")] },
+  { name: "previsione-soglie-larghe", page: "map", settings: { attention_km: 80, alarm_km: 40 }, state: { forecast: forecastFrom(13) }, steps: [tap("#lightning")] },
+  { name: "previsione-allarme", page: "map", lightning: alarm, state: { forecast: forecastFrom(13) }, steps: [tap("#lightning")] },
   { name: "mappa-previsioni", page: "map", state: { outlook: OUTLOOK } },
   { name: "mappa-previsioni-osservazione", page: "map", lightning: { display: "observing", observing_left_s: 2700 }, state: { outlook: OUTLOOK } },
   { name: "mappa-previsioni-lunghe", page: "map", state: { outlook: LONGEST } },
@@ -394,7 +427,7 @@ const SCREENS = [
   { name: "radio-blackout-moderato", page: "radio", state: radioState({ sfi: 288, a_index: 400, k_index: 5.67, xray_class: "M5.0" }) },
   { name: "radio-dati-vecchi", page: "radio", state: radioState(STORM), feeds: oldFeeds, iss: { old: true } },
   { name: "radio-una-fonte-vecchia", page: "radio", state: radioState(), feeds: { xray: oldFeeds.xray } },
-  { name: "radio-senza-posizione", page: "radio", settings: noPosition, state: { ...radioState(), locator: null } },
+  { name: "radio-senza-posizione", page: "radio", settings: noPosition, state: { ...radioState(), locator: null, sun: null } },
   { name: "radio-lan", page: "radio", state: { ...radioState(), editable: false, locator: "JN61" } },
   { name: "radio-notte", page: "radio", state: { ...radioState(STORM), night: true } },
   { name: "radio-notte-vecchi", page: "radio", state: { ...radioState(), night: true }, feeds: oldFeeds },
@@ -425,6 +458,7 @@ function screenState(real, { settings, lightning, feeds, state, quakes = QUAKES,
     wind: WIND,
     editable: true,
     locator: "JN61mm",
+    sun: { rise: new Date(2026, 11, 30, 7, 38).toISOString(), set: new Date(2026, 11, 30, 16, 48).toISOString() },
     quakes,
     feeds: feed,
     radar: { provider: radar && (radar.provider ?? "dpc"), latest: now, frames: radar ? 2 : 0, old: Boolean(radar?.old) },
@@ -437,6 +471,7 @@ function screenState(real, { settings, lightning, feeds, state, quakes = QUAKES,
       display: "clear",
       level: 0,
       source_ok: true,
+      data_until: new Date(Date.now() - 4 * 60_000).toISOString(),
       strikes: lightning?.level ? STRIKES : [],
       ...lightning,
     },
@@ -482,7 +517,7 @@ function passesReply({ passes = {} }) {
     const turn = ((to - from + 540) % 360) - 180;
     const track = Array.from({ length: minutes * 6 + 1 }, (_, i) => {
       const part = i / (minutes * 6);
-      return [rise + i * 10_000, (from + turn * part + 360) % 360, top * Math.sin(Math.PI * part)];
+      return [rise + i * 10_000, (from + turn * part + 360) % 360, top * Math.sin(Math.PI * part), -7 * Math.cos(Math.PI * part)];
     });
     const at = (part) => new Date(rise + part * minutes * 60_000).toISOString();
     return {
@@ -582,19 +617,32 @@ function collectBoxes(minFont) {
   };
   const scrolls = (e) => /auto|scroll|hidden/.test(getComputedStyle(e).overflowY) && e !== document.body;
   const layerOf = (e) => {
-    const holder = e.closest("#alarm, dialog, #air-box");
+    const holder = e.closest("#alarm, dialog, #air-box, #forecast, #quake-list");
     return holder ? Number(getComputedStyle(holder).zIndex) : 0;
   };
+  // Un testo può stare in più contenitori che tagliano: conta la parte visibile in tutti.
+  const visiblePart = (elements) =>
+    elements.filter(scrolls).map((e) => plain(e.getBoundingClientRect())).reduce((a, b) => {
+      if (!a) return b;
+      const x = Math.max(a.x, b.x);
+      const y = Math.max(a.y, b.y);
+      return {
+        x,
+        y,
+        width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x),
+        height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y),
+      };
+    }, null);
   const describe = (element, rect, changes) => {
     const parents = ancestors(element);
-    const clip = parents.find(scrolls);
+    const clip = visiblePart(parents);
     return {
       id: id(element),
       name: element.getAttribute("aria-label") || element.textContent.trim().slice(0, 40) || element.id,
       ...plain(rect),
       layer: layerOf(element),
       parents: parents.map(id),
-      clip: clip ? plain(clip.getBoundingClientRect()) : null,
+      clip,
       avoid: [],
       cover: false,
       ...changes,
@@ -608,7 +656,7 @@ function collectBoxes(minFont) {
       describe(element, element.getBoundingClientRect(), { role: "target", avoid: ["target", "text"] }),
     );
   }
-  for (const element of document.querySelectorAll("#alarm, dialog, #air-box")) {
+  for (const element of document.querySelectorAll("#alarm, dialog, #air-box, #forecast, #quake-list")) {
     boxes.push(
       describe(element, element.getBoundingClientRect(), { role: "cover", name: element.id, cover: true }),
     );
@@ -635,7 +683,7 @@ function collectBoxes(minFont) {
     const button = element.closest("button");
     const box = describe(element, range.getBoundingClientRect(), { role: "text", name: text });
     box.parents.push(id(element));
-    if (scrolls(element)) box.clip = plain(element.getBoundingClientRect());
+    box.clip = visiblePart([element, ...ancestors(element)]);
     // Un testo può dividere l'elemento con altri: gli serve un nome proprio.
     boxes.push({ ...box, id: `testo ${boxes.length}`, within: button && id(button) });
   }
@@ -672,6 +720,13 @@ function collectBoxes(minFont) {
       }),
     );
     const area = { x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius };
+    // I riquadri aperti a richiesta non devono coprire la stazione né i cerchi.
+    for (const element of document.querySelectorAll("#forecast, #quake-list")) {
+      const box = element.getBoundingClientRect();
+      const apart = box.x >= area.x + area.width || area.x >= box.x + box.width
+        || box.y >= area.y + area.height || area.y >= box.y + box.height;
+      if (box.width && !apart) problems.push(`«${element.id}» copre i cerchi attorno al QTH`);
+    }
     boxes.push(describe(mark, area, { role: "rings", name: "cerchi attorno al QTH", avoid: ["panel"] }));
   }
   return { boxes, problems };

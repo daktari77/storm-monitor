@@ -35,6 +35,9 @@ class Settings(BaseModel):
     alarm_km: int = Field(20, gt=0)
     # Indice europeo oltre il quale l'aria viene evidenziata.
     air_limit: int = Field(60, ge=10, le=200)
+    # Terremoti mostrati: magnitudo minima e distanza massima, 0 per tutte.
+    quake_min: float = Field(2.0, ge=2, le=7)
+    quake_km: int = Field(0, ge=0, le=20000)
     volume: int = Field(80, ge=0, le=100)
     night_sound: bool = True
     night_start: str = Field("23:00", pattern=_TIME_PATTERN)

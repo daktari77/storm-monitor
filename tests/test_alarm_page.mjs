@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  alarmDetail,
   alarmWarnings,
+  attentionAdvice,
   compassPoint,
   distanceText,
   lightningStatus,
@@ -54,6 +56,28 @@ test("testo di ogni stato nella barra in alto", () => {
   assert.equal(lightningStatus(real, "ok"), "ALLARME: 12 km NO, 1 min fa");
   const restored = lightning({ display: "attention", level: 1 });
   assert.equal(lightningStatus(restored, "ok"), "Attenzione: fulmini vicini");
+});
+
+test("«Sereno» dice fino a quando arrivano i dati", () => {
+  const until = new Date(2026, 6, 1, 11, 50).toISOString();
+  assert.equal(lightningStatus(lightning({ data_until: until }), "ok"), "Sereno, dati delle 11:50");
+});
+
+test("consiglio e tendenza durante l'attenzione", () => {
+  assert.equal(attentionAdvice(null), "Stacca ora le antenne, se è ancora lontano");
+  assert.equal(
+    attentionAdvice("closer"),
+    "In avvicinamento: stacca ora le antenne, se è ancora lontano",
+  );
+});
+
+test("dettagli dell'allarme", () => {
+  const shown = { ...strike, count: 14, trend: "closer" };
+  assert.equal(alarmDetail(shown, 0), "1 min fa, 14 fulmini in 30 min, in avvicinamento");
+  assert.equal(alarmDetail(shown, 0, true), "1 min fa");
+  assert.equal(alarmDetail({ ...strike, count: 1, trend: null }, 0), "1 min fa");
+  assert.equal(alarmDetail({ ...strike, drill: true }, 0), "1 min fa");
+  assert.equal(alarmDetail({ last_distance_km: null }, 0), "Distanza non nota");
 });
 
 test("distanza e direzione", () => {

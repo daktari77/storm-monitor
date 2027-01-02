@@ -1,6 +1,7 @@
 """Meteo locale: pressione, previsioni e cambio di posizione."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -15,7 +16,15 @@ def reply(before=1010, now=1010, **hours):
     """Risposta con ore dalle 17 in poi; `hours` cambia valori: cape={2: 900}."""
     times = [NOW - 900 * i for i in range(12, -1, -1)]
     hourly = {"time": [NOW - 1800 + 3600 * i for i in range(16)]}
-    for key in ("weather_code", "cape", "precipitation", "wind_gusts_10m"):
+    for key in (
+        "weather_code",
+        "cape",
+        "precipitation",
+        "wind_gusts_10m",
+        "temperature_2m",
+        "wind_speed_10m",
+        "wind_direction_10m",
+    ):
         hourly[key] = [hours.get(key, {}).get(i, 0) for i in range(16)]
     return {
         "minutely_15": {"time": times, "pressure_msl": [before, *[1000.0] * 11, now]},
@@ -121,3 +130,28 @@ async def test_value_belongs_to_the_place_it_was_asked_for():
         assert asked == ["41.5"] and source.is_current()
         place = (45.0, 9.0)
         assert not source.is_current()
+
+
+def test_forecast_starts_from_the_current_hour():
+    weather = parse_weather(
+        reply(
+            temperature_2m={0: 9.5, 1: 8},
+            wind_speed_10m={0: 14},
+            wind_direction_10m={0: 300},
+            precipitation={1: 0.4, 2: None},
+            wind_gusts_10m={1: 31.9},
+        )
+    ).value
+    first, second, *_ = weather.forecast(START)
+    # Pioggia e raffiche dell'ora che finisce, temperatura e vento del suo inizio.
+    assert (first.start, first.rain_mm, first.gust_kmh) == (at_hour(1), 0.4, 31)
+    assert (first.temperature_c, first.wind_kmh, first.wind_deg) == (9.5, 14, 300)
+    assert (second.temperature_c, second.rain_mm) == (8, None)
+    assert weather.forecast(START + timedelta(hours=1))[0] == second
+
+
+def test_forecast_covers_at_most_24_hours():
+    weather = parse_weather(reply()).value
+    assert len(weather.forecast(START)) == 15
+    long = replace(weather, hours=weather.hours * 3)
+    assert len(long.forecast(START)) == 24

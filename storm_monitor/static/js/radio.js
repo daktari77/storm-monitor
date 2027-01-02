@@ -1,6 +1,6 @@
 // Pagina Radio: orologi, mappa del mondo, indici, stima per banda e previsione del Kp.
 
-import { dataTime, localClock, utcClock } from "./format.js";
+import { dataTime, localClock, localTime, utcClock } from "./format.js";
 import { sunAltitude } from "./greyline.js";
 import { createPassLoader } from "./satellites.js";
 import { positionLabel } from "./settings.js";
@@ -183,6 +183,11 @@ export function createRadioPage() {
     byId("radio-locator").textContent = known
       ? positionLabel(settings, state.locator).locator
       : "n.d.";
+    // Oltre i circoli polari il Sole può non sorgere o non tramontare: niente orari.
+    const sun = state.sun?.rise ? state.sun : null;
+    byId("radio-sun").hidden = !sun;
+    byId("radio-rise").textContent = sun ? localTime(sun.rise) : "";
+    byId("radio-set").textContent = sun ? localTime(sun.set) : "";
     renderIndices();
     renderBands();
     renderForecast();

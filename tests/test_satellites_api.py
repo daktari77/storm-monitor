@@ -182,7 +182,7 @@ async def test_lan_passes_come_from_the_rounded_position(local, lan, monitor, po
 
     def expected(place):
         found = monitor.passes.passes_at(place)
-        return [[[round(az, 2), round(el, 2)] for _, az, el in p.track] for p in found]
+        return [[[round(az, 2), round(el, 2), round(v, 3)] for _, az, el, v in p.track] for p in found]
 
     assert angles(lan) == expected((41.5, 13.0)) != expected(position)
     assert angles(local) == expected(position)

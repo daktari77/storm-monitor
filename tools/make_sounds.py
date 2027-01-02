@@ -29,6 +29,12 @@ def alarm_tone(t: float) -> tuple[float, float]:
     return 900 + 1700 * step / 0.43, _envelope(step, 0.43)
 
 
+def attention_tone(t: float) -> tuple[float, float]:
+    """Due note ascendenti, ripetute una volta: un richiamo, non una sirena."""
+    step = t % 0.25
+    return (660, 990)[int(t / 0.25) % 2], 0.8 * _envelope(step, 0.21)
+
+
 def data_lost_tone(t: float) -> tuple[float, float]:
     """Tre note calme e discendenti, impossibili da confondere con la sirena."""
     step = t % 0.5
@@ -60,5 +66,6 @@ def write(name: str, seconds: float, tone: Callable[[float], tuple[float, float]
 
 
 if __name__ == "__main__":
+    write("attention", 1, attention_tone)
     write("alarm", 10, alarm_tone)
     write("data_lost", 1.5, data_lost_tone)

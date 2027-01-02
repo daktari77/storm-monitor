@@ -102,6 +102,9 @@ Il programma parte a 1024×600, che molte TV non accettano. Dopo l'installazione
    sudo systemctl restart storm-kiosk
    ```
 
+Con due schermi collegati la pagina resta su uno solo e l'altro si spegne: di norma vale il primo trovato
+all'avvio. Per sceglierlo aggiungere `Environment=STORM_OUTPUT=HDMI-A-2`, o `HDMI-A-1` per l'altra presa.
+
 `STORM_SCALE` è l'ingrandimento, con il punto e non la virgola. Con 1.8 la pagina ha le proporzioni dello
 schermo da 1024×600; con 1.5 le scritte sono più piccole e la mappa mostra più spazio.
 

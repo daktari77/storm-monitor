@@ -43,6 +43,7 @@
     </p>
     <p class="alarm-where"><span id="alarm-distance"></span> <span id="alarm-direction"></span></p>
     <p class="alarm-age" id="alarm-age"></p>
+    <p class="alarm-advice">Non toccare antenne e cavi</p>
     <p class="alarm-warnings" id="alarm-warnings" role="alert"></p>
     <div class="alarm-actions">
       <button type="button" id="alarm-silence">Silenzia</button>
@@ -62,19 +63,28 @@
     <button type="button" class="air" id="air" aria-expanded="false" aria-controls="air-box" hidden>
       <span>Aria <strong id="air-index"></strong></span><span id="air-level"></span>
     </button>
-    <p class="lightning" id="lightning" data-display="unavailable" role="status">
+    <button type="button" class="lightning" id="lightning" data-display="unavailable" aria-expanded="false" aria-controls="forecast">
       <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
-      <span class="lightning-lines">
+      <span class="lightning-lines" role="status">
         <span id="lightning-text">DATI FULMINI NON DISPONIBILI</span>
+        <span class="advice" id="lightning-advice"></span>
         <span class="outlook" id="outlook" hidden></span>
       </span>
-    </p>
+    </button>
     <span class="link" id="link" role="img" aria-label="In attesa del server">
       <svg class="icon"><use href="#i-signal"/></svg>
       <svg class="icon slash"><use href="#i-slash"/></svg>
     </span>
     <button type="button" class="gear" data-page="settings" aria-label="Impostazioni"><svg class="icon"><use href="#i-gear"/></svg></button>
   </header>
+
+  <section class="forecast" id="forecast" aria-label="Prossime 24 ore" hidden>
+    <p class="forecast-title"><span id="forecast-now"></span><span id="forecast-tomorrow" hidden>domani</span></p>
+    <div class="forecast-table" id="forecast-table">
+      <div class="forecast-names"><span>Ora</span><span>°C</span><span>Pioggia mm</span><span>Raffiche</span></div>
+      <div class="forecast-hours" id="forecast-hours"></div>
+    </div>
+  </section>
 
   <section class="air-box" id="air-box" aria-label="Qualità dell'aria" hidden>
     <p class="air-title">Aria <span id="air-summary"></span></p>
@@ -94,6 +104,10 @@
     <p id="notice-clock" hidden>ORA NON SINCRONIZZATA</p>
   </div>
 
+  <div class="pass-notice" id="quake-notice" role="status" hidden>
+    <p><strong id="quake-notice-name"></strong><span id="quake-notice-text"></span></p>
+    <button type="button" id="quake-notice-close">Chiudi</button>
+  </div>
   <div class="pass-notice" id="pass-notice" hidden>
     <p><strong id="pass-notice-name"></strong><span>passa tra <time id="pass-notice-time"></time>, massimo <span id="pass-notice-elevation"></span></span></p>
     <button type="button" id="pass-notice-close">Chiudi</button>
@@ -129,22 +143,24 @@
               <p class="radar-note" id="radar-note" hidden></p>
             </div>
           </div>
-          <p>
+          <button type="button" class="legend-open" id="quake-open" aria-label="Elenco dei terremoti" aria-expanded="false" aria-controls="quake-list">
+          <span class="line">
             <span id="strike-status">FULMINI: DATI ASSENTI</span>
             <span class="age"><svg class="bolt age-0"><use href="#i-bolt"/></svg>10 min</span>
             <span class="age"><svg class="bolt age-1"><use href="#i-bolt"/></svg>20 min</span>
             <span class="age"><svg class="bolt age-2"><use href="#i-bolt"/></svg>30 min</span>
-          </p>
-          <p>
+          </span>
+          <span class="line">
             <span id="quake-status">TERREMOTI: DATI ASSENTI</span>
             <span class="age"><i class="dot age-0"></i>1 h</span>
             <span class="age"><i class="dot age-1"></i>6 h</span>
             <span class="age"><i class="dot age-2"></i>24 h</span>
-          </p>
-          <p>
+          </span>
+          <span class="line">
             <span id="wind-status">VENTO: DATI ASSENTI</span>
             <span class="wind-key" id="wind-key" hidden><span class="age"><svg class="gust" viewBox="0 0 28 12"><path d="M7.75 6H20.25M15.25 2l5 4-5 4"/></svg>10</span><span class="age"><svg class="gust" viewBox="0 0 28 12"><path d="M2.75 6H25.25M20.25 2l5 4-5 4"/></svg>50 km/h</span></span>
-          </p>
+          </span>
+          </button>
           <p class="relief-key">
             <span>Quota, m</span>
             <span class="age-row">
@@ -157,6 +173,11 @@
             </span>
           </p>
         </div>
+        <section class="quake-list" id="quake-list" aria-label="Terremoti" hidden>
+          <p class="quake-filter" id="quake-filter"></p>
+          <p id="quake-empty"></p>
+          <div class="quake-rows" id="quake-rows"></div>
+        </section>
         <div class="pick-bar" id="pick-bar" hidden>
           <span id="pick-text"></span>
           <button type="button" id="pick-cancel">Annulla</button>
@@ -252,7 +273,7 @@
           <div class="sat-radio">
             <p id="sat-no-frequencies" hidden>Frequenze non disponibili</p>
             <table id="sat-frequency-table">
-              <thead><tr><th scope="col">Frequenze in MHz</th><th scope="col">Salita</th><th scope="col">Discesa</th><th scope="col">Modo</th></tr></thead>
+              <thead><tr><th scope="col">Frequenze in MHz</th><th scope="col">Salita</th><th scope="col" id="sat-downlink">Discesa</th><th scope="col">Modo</th></tr></thead>
               <tbody id="sat-frequencies"></tbody>
             </table>
             <button type="button" id="sat-more" hidden></button>
@@ -275,6 +296,7 @@
       <div class="radio-clocks">
         <p><span>UTC</span><strong id="radio-utc"></strong></p>
         <p><span>Locale</span><strong id="radio-local"></strong></p>
+        <p class="radio-sun" id="radio-sun" hidden><span>Alba <b id="radio-rise"></b></span><span>Tramonto <b id="radio-set"></b></span></p>
         <p><span>Locator</span><strong id="radio-locator">n.d.</strong></p>
       </div>
       <div class="radio-body">
@@ -343,12 +365,13 @@
             <button type="button" id="qth-by-map" data-edit>Tocca sulla mappa</button>
           </div>
         </div>
-        <div class="panel" role="tabpanel" data-panel="thresholds" aria-label="Soglie" hidden>
+        <div class="panel dense" role="tabpanel" data-panel="thresholds" aria-label="Soglie" hidden>
           <div class="row"><span>Attenzione entro</span><div class="stepper" data-field="attention_km"></div></div>
           <div class="row"><span>Allarme entro</span><div class="stepper" data-field="alarm_km"></div></div>
-          <p class="hint">Distanza dei fulmini: cerchio tratteggiato per l'attenzione, continuo per l'allarme. Dati in ritardo di 1-12 minuti: tieni soglie larghe.</p>
           <div class="row"><span>Aria oltre l'indice</span><div class="stepper" data-field="air_limit"></div></div>
-          <p class="hint">Oltre la soglia «Aria» in alto si colora, senza suono. Scarsa oltre 60, pessima oltre 80.</p>
+          <div class="row"><span>Terremoti da magnitudo</span><div class="stepper" data-field="quake_min"></div></div>
+          <div class="row"><span>Terremoti entro</span><div class="stepper" data-field="quake_km"></div></div>
+          <p class="hint">Fulmini: cerchio tratteggiato per l'attenzione, continuo per l'allarme. Dati in ritardo di 1-12 minuti: tieni soglie larghe. Aria scarsa oltre 60, pessima oltre 80.</p>
         </div>
         <div class="panel" role="tabpanel" data-panel="sound" aria-label="Suono e notte" hidden>
           <p class="fault" id="sound-error" hidden></p>

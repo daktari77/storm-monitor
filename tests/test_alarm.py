@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from storm_monitor.geo import distance_km
+from storm_monitor.geo import destination, distance_km
 from storm_monitor.lightning.alarm import (
     MAX_STRIKES,
     AlarmMachine,
@@ -43,7 +43,7 @@ def test_levels():
 def test_clear_after_last_near_strike():
     m = machine(); m.on_strike(Strike(*NEAR), 10); m.on_strike(Strike(*NEAR), 1000)
     assert m.tick(2799) == []
-    assert m.tick(2800) == [Event.ALARM_CLEARED]
+    assert m.tick(2800) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 def test_alarm_falls_back_to_attention():
     m = machine(); m.on_strike(Strike(*NEAR), 0); m.on_strike(Strike(*MID), 1000)
@@ -56,7 +56,7 @@ def test_data_loss_never_clears_and_warns_once():
     s = m.snapshot(9999)
     assert s.level is Level.ALARM and not s.source_ok
     m.set_source(True, 10000)
-    assert m.tick(11799) == [] and m.tick(11800) == [Event.ALARM_CLEARED]
+    assert m.tick(11799) == [] and m.tick(11800) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 def test_data_loss_when_quiet_is_silent():
     m = machine(); m.set_source(False, 100)
@@ -66,7 +66,7 @@ def test_restore_survives_restart():
     m = AlarmMachine(50, 20); m.configure(QTH, 50, 20, 0); m.restore(Level.ALARM, 0)
     assert m.tick(5000) == [Event.DATA_LOST]
     m.set_source(True, 6000)
-    assert m.tick(7799) == [] and m.tick(7800) == [Event.ALARM_CLEARED]
+    assert m.tick(7799) == [] and m.tick(7800) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 def test_moving_qth_reevaluates_recent_strikes():
     m = machine(); m.on_strike(Strike(*FAR), 10)
@@ -76,16 +76,16 @@ def test_moving_qth_reevaluates_recent_strikes():
 def test_narrowing_threshold_during_alarm_keeps_it():
     m = machine(); m.on_strike(Strike(*NEAR), 10); m.configure(QTH, 60, 5, 20)
     assert m.tick(1819) == [] and m.snapshot(1819).level is Level.ALARM
-    assert m.tick(1820) == [Event.ALARM_CLEARED]
+    assert m.tick(1820) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 def test_narrowing_only_the_alarm_threshold_keeps_the_observation():
     m = machine(); m.on_strike(Strike(*NEAR), 10); m.configure(QTH, 50, 5, 20)
     assert m.tick(1809) == [] and m.snapshot(1809).level is Level.ALARM
-    assert m.tick(1810) == [Event.ALARM_CLEARED]
+    assert m.tick(1810) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 def test_late_strike_counts_from_its_real_time():
     m = machine(); m.on_strike(Strike(*NEAR, age_s=600), 1000)
-    assert m.tick(2200) == [Event.ALARM_CLEARED]
+    assert m.tick(2200) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 
 # --- Decisioni che chiariscono i casi ambigui ---
@@ -106,7 +106,7 @@ def test_direct_alarm_emits_only_alarm_started_and_holds_attention():
     m.on_strike(Strike(*MID), 20)
     assert m.tick(1810) == [Event.ALARM_CLEARED]
     assert m.snapshot(1810).level is Level.ATTENTION
-    assert m.tick(1820) == []
+    assert m.tick(1820) == [Event.ATTENTION_CLEARED]
     assert m.snapshot(1820).display == "clear"
 
 
@@ -114,7 +114,7 @@ def test_attention_lapses_silently():
     m = machine()
     m.on_strike(Strike(*MID), 10)
     assert m.tick(1809) == [] and m.snapshot(1809).level is Level.ATTENTION
-    assert m.tick(1810) == []
+    assert m.tick(1810) == [Event.ATTENTION_CLEARED]
     assert m.snapshot(1810).level is Level.NONE
 
 
@@ -123,7 +123,7 @@ def test_restore_attention_and_no_event():
     m.restore(Level.ATTENTION, 100)
     assert m.snapshot(100).level is Level.ATTENTION
     assert m.tick(1899) == [] and m.snapshot(1899).display == "attention"
-    assert m.tick(1900) == [] and m.snapshot(1900).display == "clear"
+    assert m.tick(1900) == [Event.ATTENTION_CLEARED] and m.snapshot(1900).display == "clear"
 
 
 def test_restore_alarm_implies_attention():
@@ -147,7 +147,7 @@ def test_alarm_not_cleared_after_short_disconnection():
     m.set_source(False, 1700)
     m.set_source(True, 1701)
     assert m.tick(3500) == []
-    assert m.tick(3501) == [Event.ALARM_CLEARED]
+    assert m.tick(3501) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 
 def test_data_lost_again_on_a_new_interruption():
@@ -237,7 +237,7 @@ def test_configure_never_lowers():
 def test_configure_does_not_revive_a_cleared_alarm():
     m = machine()
     m.on_strike(Strike(*NEAR), 0)
-    assert m.tick(1800) == [Event.ALARM_CLEARED]
+    assert m.tick(1800) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
     m.configure(QTH, 50, 20, 1800)
     assert m.tick(1800) == [] and m.snapshot(1800).level is Level.NONE
 
@@ -280,7 +280,7 @@ def test_negative_age_is_clamped():
     m = machine()
     m.on_strike(Strike(*NEAR, age_s=-500), 100)
     assert m.snapshot(100).last_age_s == 0
-    assert m.tick(1900) == [Event.ALARM_CLEARED]
+    assert m.tick(1900) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 
 def test_out_of_order_strike_never_moves_a_trigger_backwards():
@@ -288,7 +288,7 @@ def test_out_of_order_strike_never_moves_a_trigger_backwards():
     m.on_strike(Strike(*NEAR), 1000)
     m.on_strike(Strike(*NEAR, age_s=900), 1001)
     assert m.tick(2799) == []
-    assert m.tick(2800) == [Event.ALARM_CLEARED]
+    assert m.tick(2800) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 
 def test_observing_left():
@@ -349,7 +349,7 @@ def test_active_level_needs_a_new_observation_after_moving():
     m.on_strike(Strike(*NEAR), 10)
     m.configure((0.0, 0.0), 50, 20, 1000)
     assert m.tick(2799) == [] and m.snapshot(2799).level is Level.ALARM
-    assert m.tick(2800) == [Event.ALARM_CLEARED]
+    assert m.tick(2800) == [Event.ALARM_CLEARED, Event.ATTENTION_CLEARED]
 
 
 def test_full_buffer_drops_far_strikes_before_near_ones():
@@ -411,3 +411,40 @@ def test_near_radius_is_never_below_attention():
     m.on_strike(Strike(*VERY_FAR), 1)  # 333 km: dentro l'attenzione
     m.on_strike(Strike(0.0, 0.0), 2)
     assert m.recent_strikes(10, 1, near=QTH)[0].lat == VERY_FAR[0]
+
+
+# --- Tendenza -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("before", "recent", "expected"),
+    [
+        ((60, 62, 64), (40, 42, 44), "closer"),
+        ((40, 42, 44), (60, 62, 64), "away"),
+        ((40, 42, 44), (38, 41, 43), "steady"),
+        ((60, 62, 64), (40, 42), None),
+        ((60,), (40, 42, 44), None),
+        # Un lampo isolato più vicino non basta.
+        ((40, 42, 44), (30, 42, 44), "steady"),
+        ((), (), None),
+    ],
+)
+def test_trend(before, recent, expected):
+    m = machine()
+    for km, at in [*((km, 100) for km in before), *((km, 800) for km in recent)]:
+        m.on_strike(Strike(*destination(*QTH, 90, km)), at)
+    assert m.trend(900) == expected
+
+
+def test_old_trend_is_not_shown():
+    m = machine()
+    for km, at in [(60, 100), (61, 100), (62, 100), (40, 800), (41, 800), (42, 800)]:
+        m.on_strike(Strike(*destination(*QTH, 90, km)), at)
+    assert m.trend(2000) == "closer" and m.trend(2001) is None
+
+
+def test_count_uses_the_attention_threshold_and_30_minutes():
+    m = machine()
+    for where in (NEAR, MID, FAR):
+        m.on_strike(Strike(*where), 100)
+    assert (m.count(200), m.count(1900), m.count(1901)) == (2, 2, 0)

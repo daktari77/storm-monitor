@@ -111,6 +111,20 @@ riavvia il servizio. Per cambiare bot o chat basta rilanciarlo.
 
 Gli avvisi sono spenti di fabbrica: si attivano in Impostazioni > Telefono, dove c'è anche la prova.
 
+Arrivano un messaggio all'inizio dell'attenzione, uno all'inizio dell'allarme e il «cessato» quando sono
+finiti entrambi.
+
+## Provare con eventi finti
+
+Dalla cartella del progetto, sul computer di sviluppo:
+
+```bash
+.venv/bin/python tools/simulate.py temporale
+```
+
+Scenari: `temporale`, `terremoto`, `passaggio`, `rete`. Non tocca il monitor vero, non manda messaggi e
+non suona. Il cessato allarme arriva dopo 30 secondi invece di 30 minuti.
+
 ## Spegnere le password SSH
 
 Le modifiche si fanno solo dallo schermo, ma chi entra via SSH può fare tutto. Tenere aperta una
@@ -142,6 +156,7 @@ sessione SSH per tutta l'operazione.
 | Satelliti e orari sbagliati | `timedatectl`: l'ora deve risultare sincronizzata |
 | «notifiche non configurate» | file mancante o scritto male; dopo ogni modifica riavviare `storm-monitor` |
 | «DATI FULMINI NON DISPONIBILI» | `journalctl -u storm-monitor -n 50`, righe «Fulmini EUMETSAT» |
+| Schermo nero con due monitor | la pagina usa una sola uscita e spegne l'altra: sceglierla con `STORM_OUTPUT` |
 | Pagina bloccata | `sudo systemctl restart storm-kiosk` |
 
 ## Aggiornare le dipendenze

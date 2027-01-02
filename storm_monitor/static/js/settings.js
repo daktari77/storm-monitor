@@ -28,6 +28,17 @@ const FEED_NAMES = {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 // `next` calcola il valore dopo un tocco: direction vale -1 o 1.
+// 0 vale «tutti» e viene dopo la distanza più grande.
+const QUAKE_DISTANCES = [100, 200, 300, 500, 1000, 2000, 0];
+
+/** Distanza successiva nell'elenco; un valore che non c'è passa al più vicino. */
+export function nextDistance(value, direction) {
+  const order = (km) => km || Infinity;
+  const candidates = QUAKE_DISTANCES.filter((km) =>
+    direction > 0 ? order(km) > order(value) : order(km) < order(value));
+  return (direction > 0 ? candidates[0] : candidates.at(-1)) ?? value;
+}
+
 const STEPPERS = {
   attention_km: {
     name: "soglia di attenzione",
@@ -48,6 +59,16 @@ const STEPPERS = {
     name: "volume",
     text: (value) => `${value}%`,
     next: (value, direction) => clamp(value + 10 * direction, 0, 100),
+  },
+  quake_min: {
+    name: "magnitudo minima dei terremoti",
+    text: (value) => `M ${value.toLocaleString("it-IT", { minimumFractionDigits: 1 })}`,
+    next: (value, direction) => clamp(value + 0.5 * direction, 2, 6),
+  },
+  quake_km: {
+    name: "distanza dei terremoti",
+    text: (value) => (value ? `${value} km` : "Tutti"),
+    next: (value, direction) => nextDistance(value, direction),
   },
   night_start: {
     name: "inizio della notte",

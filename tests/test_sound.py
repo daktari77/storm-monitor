@@ -62,7 +62,7 @@ def test_late_tick_plays_once():
 # --- File audio ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("name", "seconds"), [("alarm", 10), ("data_lost", 1.5)])
+@pytest.mark.parametrize(("name", "seconds"), [("attention", 1), ("alarm", 10), ("data_lost", 1.5)])
 def test_bundled_sounds(name, seconds):
     data = (SOUNDS_DIR / f"{name}.wav").read_bytes()
     with wave.open(io.BytesIO(data)) as file:

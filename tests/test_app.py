@@ -819,6 +819,7 @@ class NearbyStorm:
     """Fonte con un fulmine a nord del QTH appena il servizio parte."""
 
     delay_s = 0
+    covered_until = None
 
     async def run(self, on_strike, on_status):
         on_status(True)

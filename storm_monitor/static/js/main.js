@@ -2,8 +2,10 @@
 
 import { createAlarmView } from "./alarm.js";
 import { airLevelText, amountText, localTime, outlookText, pressureLabel, utcTime } from "./format.js";
+import { createForecast } from "./forecast.js";
 import { createMapPage } from "./map.js";
 import { createPlanesPage } from "./planes.js";
+import { createQuakeNotice } from "./quakes.js";
 import { createRadioPage } from "./radio.js";
 import { createSatellitesPage } from "./satellites.js";
 import { createSettingsPage } from "./settings.js";
@@ -124,6 +126,8 @@ function start() {
   // Per primo: un errore in una pagina non deve togliere l'allarme.
   const alarm = createAlarmView();
   alarm.onResize(() => tick());
+  const forecast = createForecast();
+  const quakeNotice = createQuakeNotice();
   addPage("map", createMapPage);
   addPage("planes", createPlanesPage);
   addPage("satellites", createSatellitesPage);
@@ -155,6 +159,7 @@ function start() {
     state.night = state.night && !alarm.active;
     document.body.classList.toggle("night", state.night);
     showPressure(state.pressure);
+    forecast.update(state, alarm.active);
     showAir(state.air, state.lightning, state.settings.air_limit);
     tick();
     for (const name of pages.keys()) call(name, "update", state);
@@ -223,7 +228,9 @@ function start() {
     byId("clock-local").textContent = localTime(serverNow);
     byId("clock-utc").textContent = utcTime(serverNow);
     alarm.render(connection, now);
-    call("satellites", "tick", serverNow, alarm.active);
+    // Una sola striscia per volta: il terremoto forte precede i passaggi.
+    const quakeShown = quakeNotice.render(state?.quake_notice ?? null, serverNow, alarm.active);
+    call("satellites", "tick", serverNow, alarm.active || quakeShown);
     call("radio", "tick", serverNow);
 
     const linked = connection === "ok" && state !== null;
@@ -247,6 +254,7 @@ function start() {
       lastTouch = now;
       // `hide` chiude anche la scelta di un punto rimasta aperta.
       openAir(false);
+      forecast.close();
       call(currentPage, "hide");
       showPage(homePage(state));
       call("map", "reset");

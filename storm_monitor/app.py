@@ -50,6 +50,7 @@ from storm_monitor.sources import (
     weather,
     wind,
 )
+from storm_monitor.sun import sun_times
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -70,6 +71,8 @@ _FIELDS = {
     "attention_km": ("Soglia di attenzione", "km interi, almeno 1"),
     "alarm_km": ("Soglia di allarme", "km interi, almeno 1"),
     "air_limit": ("Soglia dell'aria", "da 10 a 200"),
+    "quake_min": ("Magnitudo minima", "da 2 a 7"),
+    "quake_km": ("Distanza dei terremoti", "km interi, 0 per tutte"),
     "volume": ("Volume", "da 0 a 100"),
     "night_sound": ("Suono notturno", "sì o no"),
     "night_start": ("Inizio notte", "ore:minuti"),
@@ -183,8 +186,8 @@ def _pass_view(item: Pass) -> dict:
     """Passaggio per la pagina; nella traccia le ore sono in millisecondi, per brevità."""
     values = {field.name: getattr(item, field.name) for field in dataclasses.fields(item)}
     values["track"] = [
-        (round(when.timestamp() * 1000), round(azimuth, 2), round(elevation, 2))
-        for when, azimuth, elevation in item.track
+        (round(when.timestamp() * 1000), round(azimuth, 2), round(elevation, 2), round(speed, 3))
+        for when, azimuth, elevation, speed in item.track
     ]
     return values
 
@@ -514,6 +517,9 @@ class Monitor:
         space = space_weather.build_space_weather(
             value["wwv"], value["xray"], value["kp_forecast"], value["ssn"]
         )
+        merged = quakes.merge_quakes(value["ingv"] or [], value["usgs"] or [], now)
+        place = self._place(precise=precise)
+        located = quakes.locate(merged, place)
         # Dati vecchi o di un altro luogo ingannerebbero: meglio nessuno.
         current = self._weather.is_current() and not self.feeds["weather"].stale
         local = value["weather"] if current else None
@@ -538,10 +544,13 @@ class Monitor:
             },
             # Solo il segnale di cambiamento: i passaggi si chiedono a /api/passes.
             "passes": {"version": self.passes.version},
-            "quakes": quakes.merge_quakes(value["ingv"] or [], value["usgs"] or [], now),
+            "quakes": quakes.filter_quakes(located, settings.quake_min, settings.quake_km),
+            "sun": place and sun_times(*place, now.astimezone().date()),
+            "quake_notice": quakes.strong_quake(located, now),
             "space_weather": space,
             "pressure": local and local.pressure,
             "outlook": local and local.outlook(now),
+            "forecast": local and local.forecast(now),
             "air": value["air"] if air_current else None,
             "air_map": self.air_map_view(),
             "wind": self.wind_view(),

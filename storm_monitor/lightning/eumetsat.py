@@ -177,6 +177,10 @@ class EumetsatSource:
         self._covered: datetime | None = None
         self._problem: str | None = None
 
+    @property
+    def covered_until(self) -> datetime | None:
+        return self._covered
+
     async def run(
         self, on_strike: Callable[[Strike], None], on_status: Callable[[bool], None]
     ) -> None:

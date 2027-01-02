@@ -33,12 +33,10 @@ _TOKEN = re.compile(r"[0-9]+:[A-Za-z0-9_-]+")
 _CHAT_ID = re.compile(r"-?[0-9]+|@[A-Za-z0-9_]+")
 NOT_CONFIGURED = "notifiche non configurate"
 
-CLEARED_TEXT = "Cessato allarme: nessun fulmine entro la soglia da 30 minuti."
+CLEARED_TEXT = "Cessato allarme: nessun fulmine entro la soglia di attenzione da 30 minuti."
 LOST_TEXT = "Dati fulmini interrotti durante un'allerta. Assenza di avvisi non significa sereno."
 # Dopo un riavvio la distanza non è più nota.
-STILL_ACTIVE_TEXT = (
-    "⚡ ALLARME ancora attivo dopo un riavvio. Stacca le antenne se puoi farlo in sicurezza."
-)
+STILL_ACTIVE_TEXT = "⚡ ALLARME ancora attivo dopo un riavvio. Non toccare antenne e cavi."
 TEST_TEXT = "PROVA: messaggio di prova del monitor. Le notifiche funzionano."
 
 _log = logging.getLogger(__name__)
@@ -50,15 +48,24 @@ for _name in ("httpx", "httpcore"):
 # --- Testi --------------------------------------------------------------------
 
 
-def alarm_text(distance_km: float | None, bearing_deg: float | None) -> str:
-    """Messaggio di inizio allarme: solo distanza e direzione, mai la posizione."""
+def _where(distance_km: float | None, bearing_deg: float | None) -> str:
+    """Solo distanza e direzione, mai la posizione."""
     if distance_km is None or bearing_deg is None:
-        where = "vicino"
-    else:
-        rounded = math.floor(distance_km + 0.5)
-        distance = "meno di 1 km" if distance_km < 1 else f"{rounded} km"
-        where = f"a {distance}, direzione {compass_it(bearing_deg)}"
-    return f"⚡ ALLARME: fulmine {where}. Stacca le antenne se puoi farlo in sicurezza."
+        return "vicino"
+    rounded = math.floor(distance_km + 0.5)
+    distance = "meno di 1 km" if distance_km < 1 else f"{rounded} km"
+    return f"a {distance}, direzione {compass_it(bearing_deg)}"
+
+
+def attention_text(distance_km: float | None, bearing_deg: float | None) -> str:
+    """Messaggio di inizio attenzione: è il momento utile per staccare le antenne."""
+    where = _where(distance_km, bearing_deg)
+    return f"ATTENZIONE: fulmine {where}. Stacca ora le antenne, se il temporale è ancora lontano."
+
+
+def alarm_text(distance_km: float | None, bearing_deg: float | None) -> str:
+    """Messaggio di inizio allarme: con i fulmini vicini le antenne non si toccano più."""
+    return f"⚡ ALLARME: fulmine {_where(distance_km, bearing_deg)}. Non toccare antenne e cavi."
 
 
 def drill_text(distance_km: float | None, bearing_deg: float | None) -> str:

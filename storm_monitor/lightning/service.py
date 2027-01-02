@@ -25,6 +25,7 @@ from storm_monitor.notify import (
     TEST_TEXT,
     TelegramNotifier,
     alarm_text,
+    attention_text,
     drill_text,
 )
 from storm_monitor.settings import Settings, SettingsStore, is_night, write_atomic
@@ -57,6 +58,15 @@ def _new_id() -> str:
 
 
 @dataclass
+class _Alert:
+    """Dal primo fulmine entro la soglia di attenzione fino al ritorno al sereno."""
+
+    # Vero se il telefono ha ricevuto un avviso di attenzione o di allarme: solo allora
+    # gli spetta il «cessato». Sopravvive ai riavvii.
+    informed: bool = False
+
+
+@dataclass
 class _Alarm:
     """Un allarme in corso: quando suona e se è stato silenziato."""
 
@@ -85,6 +95,7 @@ class _Message:
     text: str
     wanted: Callable[[], bool]
     alarm: _Alarm | None = None
+    alert: _Alert | None = None
 
 
 class AlarmService:
@@ -115,6 +126,7 @@ class AlarmService:
         current = settings.current
         self._machine = AlarmMachine(current.attention_km, current.alarm_km, delay_s=source.delay_s)
         self._configured: tuple | None = None
+        self._alert: _Alert | None = None
         self._alarm: _Alarm | None = None
         self._drill: _Drill | None = None
 
@@ -232,6 +244,7 @@ class AlarmService:
             snapshot.level,
             snapshot.display,
             snapshot.source_ok,
+            self._source.covered_until,
             self._drill is not None,
             self._sound.error,
             self._sound_problem(),
@@ -247,10 +260,16 @@ class AlarmService:
                 self._drill = None
                 self._sound.stop("alarm")
         for event in events:
-            if event is Event.ALARM_STARTED:
+            if event is Event.ATTENTION_STARTED:
+                self._start_attention(now)
+            elif event is Event.ATTENTION_CLEARED:
+                self._clear_alert()
+            elif event is Event.ALARM_STARTED:
                 self._start_alarm(now)
             elif event is Event.ALARM_CLEARED:
-                self._clear_alarm()
+                # Resta l'attenzione: dire «cessato» farebbe ricollegare le antenne troppo presto.
+                self._alarm = None
+                self._sound.stop("alarm")
             elif event is Event.DATA_LOST:
                 self._play("data_lost")
                 outage = self._outage
@@ -259,17 +278,29 @@ class AlarmService:
         if events:
             self._on_change()
 
+    def _start_attention(self, now: float) -> None:
+        self._alert = alert = _Alert()
+        self._play("attention")
+        last = self._last_strike(now, Level.ATTENTION, _qth(self._store.current))
+        text = attention_text(
+            last.distance_km if last else None, last.bearing_deg if last else None
+        )
+        # Superata da un allarme, l'attenzione direbbe il contrario: di andare alle antenne.
+        self._send(text, lambda: self._alert is alert and self._alarm is None)
+
     def _start_alarm(self, now: float) -> None:
+        if self._alert is None:
+            self._alert = _Alert()
+        self._sound.stop("attention")
         self._alarm = alarm = _Alarm(AlarmSchedule(now))
         self._sound_alarm(now)
         self._announce(alarm, now)
 
-    def _clear_alarm(self) -> None:
-        alarm, self._alarm = self._alarm, None
-        self._sound.stop("alarm")
-        # «Cessato» segue solo un allarme arrivato sul telefono, e mai durante uno nuovo.
+    def _clear_alert(self) -> None:
+        alert, self._alert = self._alert, None
+        # «Cessato» segue solo un avviso arrivato sul telefono, e mai durante un'allerta nuova.
         self._send(
-            CLEARED_TEXT, lambda: alarm is not None and alarm.delivered and self._alarm is None
+            CLEARED_TEXT, lambda: alert is not None and alert.informed and self._alert is None
         )
 
     def _sound_alarm(self, now: float) -> None:
@@ -379,7 +410,7 @@ class AlarmService:
         if self._store.current.notifications:
             if alarm is not None:
                 alarm.announcing = True
-            self._outbox.put_nowait(_Message(text, wanted, alarm))
+            self._outbox.put_nowait(_Message(text, wanted, alarm, self._alert))
 
     async def _run_outbox(self) -> None:
         """Invia i messaggi nell'ordine; quelli superati si scartano."""
@@ -397,9 +428,10 @@ class AlarmService:
                 delivered = False
             if message.alarm is not None:
                 message.alarm.announcing = False
-                if delivered:
-                    message.alarm.delivered = True
-                    self._save_if_changed()
+                message.alarm.delivered |= delivered
+            if message.alert is not None:
+                message.alert.informed |= delivered
+            self._save_if_changed()
             if message.text == TEST_TEXT:
                 self._test_pending = False
 
@@ -420,6 +452,7 @@ class AlarmService:
                 "level": int(self._machine.level),
                 "silenced": alarm is not None and alarm.silenced,
                 "delivered": alarm is not None and alarm.delivered,
+                "informed": self._alert is not None and self._alert.informed,
             }
         )
 
@@ -459,9 +492,11 @@ class AlarmService:
             _log.warning("Stato dell'allarme illeggibile (%s)", type(error).__name__)
             return
         self._machine.restore(level, now)
+        # I file delle versioni precedenti non dicono se i messaggi erano arrivati.
+        delivered = data.get("delivered") is True
+        if level is not Level.NONE:
+            self._alert = _Alert(informed=delivered or data.get("informed") is True)
         if level is Level.ALARM:
-            # I file delle versioni precedenti non dicono se il messaggio era arrivato.
-            delivered = data.get("delivered") is True
             self._alarm = alarm = _Alarm(
                 AlarmSchedule(now), silenced, delivered=delivered, restored=True
             )
@@ -499,6 +534,9 @@ class AlarmService:
             "level": snapshot.level,
             "source_ok": snapshot.source_ok,
             "observing_left_s": snapshot.observing_left_s,
+            "data_until": self._data_until(),
+            "trend": self._machine.trend(now) if snapshot.level else None,
+            "count": self._machine.count(now),
             **_last_fields(self._last_strike(now, snapshot.level, qth)),
             "id": alarm.id if alarm else None,
             "silenced": alarm is not None and alarm.silenced,
@@ -512,6 +550,11 @@ class AlarmService:
             "sound": {"error": self._sound.error, "problem": self._sound_problem()},
             "notifications": self._notifications(),
         }
+
+    def _data_until(self) -> str | None:
+        """Fine dell'ultimo dato completo; senza fonte non c'è un'ora da mostrare."""
+        until = self._source.covered_until if self._source_ok else None
+        return until and until.isoformat()
 
     def _drill_state(self, now: float) -> dict | None:
         """Dati della prova: distanza e direzione sono fisse, non rivelano la posizione."""

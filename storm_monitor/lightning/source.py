@@ -1,6 +1,7 @@
 """Interfaccia di una fonte di fulmini."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Protocol
 
 from storm_monitor.lightning.alarm import Strike
@@ -19,9 +20,14 @@ class LightningSource(Protocol):
 
     `delay_s` è il ritardo massimo con cui un fulmine può arrivare mentre la fonte
     è attiva: «sereno» e cessato allarme aspettano altrettanto.
+
+    `covered_until` è l'istante fino a cui i dati sono completi; None se non si sa.
     """
 
     delay_s: float
+
+    @property
+    def covered_until(self) -> datetime | None: ...
 
     async def run(
         self, on_strike: Callable[[Strike], None], on_status: Callable[[bool], None]

@@ -6,7 +6,15 @@ import httpx
 import pytest
 
 from storm_monitor.sources import quakes
-from storm_monitor.sources.quakes import Quake, merge_quakes, parse_ingv, parse_usgs
+from storm_monitor.sources.quakes import (
+    Quake,
+    filter_quakes,
+    locate,
+    merge_quakes,
+    parse_ingv,
+    parse_usgs,
+    strong_quake,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 INGV = (FIXTURES / "ingv.txt").read_text()
@@ -138,3 +146,48 @@ async def test_fetch_usgs():
 
 def test_intervals():
     assert (quakes.INGV_INTERVAL_S, quakes.USGS_INTERVAL_S) == (120, 300)
+
+
+ROME = (41.9, 12.5)
+
+
+def at(lat, magnitude, minutes=10):
+    return Quake(str(lat), NOW - timedelta(minutes=minutes), lat, 12.5, 10, magnitude, "x")
+
+
+def test_located_quakes_are_filtered_by_magnitude_and_distance():
+    located = locate([at(42.0, 2.1), at(43.0, 3.0), at(47.0, 5.0)], ROME)
+    assert round(located[0]["distance_km"]) == 11 and located[0]["bearing_deg"] == 0
+
+    def chosen(*wanted):
+        return [q["lat"] for q in filter_quakes(located, *wanted)]
+
+    assert chosen(2.0, 0) == [42.0, 43.0, 47.0]
+    assert chosen(3.0, 0) == [43.0, 47.0]
+    assert chosen(2.0, 200) == [42.0, 43.0]
+
+
+def test_without_position_only_the_magnitude_counts():
+    located = locate([at(42.0, 2.1), at(47.0, 5.0)], None)
+    assert located[0]["distance_km"] is None
+    assert [q["lat"] for q in filter_quakes(located, 3.0, 100)] == [47.0]
+    assert strong_quake(located, NOW) is None
+
+
+@pytest.mark.parametrize(
+    ("lat", "magnitude", "minutes", "expected"),
+    [
+        (42.0, 4.0, 60, True),
+        (42.0, 3.9, 10, False),
+        (42.0, 4.0, 61, False),
+        (45.0, 6.0, 10, False),  # circa 345 km
+    ],
+)
+def test_strong_quake(lat, magnitude, minutes, expected):
+    located = locate([at(lat, magnitude, minutes)], ROME)
+    assert (strong_quake(located, NOW) is not None) is expected
+
+
+def test_strongest_quake_wins_over_the_latest():
+    located = locate([at(42.0, 4.1, 5), at(42.5, 5.2, 30)], ROME)
+    assert strong_quake(located, NOW)["magnitude"] == 5.2

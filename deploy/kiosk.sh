@@ -7,7 +7,7 @@ URL=${STORM_URL:-http://localhost:8080/}
 MODE=${STORM_MODE:-1024x600@60Hz}
 # Ingrandimento della pagina: 1.8 in Full HD dà le proporzioni del pannello da 1024x600.
 SCALE=${STORM_SCALE:-1}
-# Vuoto: la prima uscita trovata. Per forzarla: STORM_OUTPUT=HDMI-A-1.
+# Vuoto: la prima uscita trovata all'avvio. Per forzarla: STORM_OUTPUT=HDMI-A-1.
 OUTPUT=${STORM_OUTPUT:-}
 CHECK_EVERY_S=15
 
@@ -19,14 +19,41 @@ mode_is_current() {
     END { exit !found }'
 }
 
+# Uscita della pagina: quella scelta se è collegata, altrimenti la prima.
+pick_output() {
+  awk -v wanted="$OUTPUT" '
+    /^[^ ]/ { if (first == "") first = $1; if ($1 == wanted) found = 1 }
+    END { print (found ? wanted : first) }'
+}
+
+# Le altre uscite accese. Senza spegnerle, cage allargherebbe la pagina su tutte.
+other_outputs() {
+  awk -v output="$1" '
+    /^[^ ]/ { here = $1 }
+    /^ +Enabled: yes/ && here != output { print here }'
+}
+
 set_mode() {
-  local list output
+  local list output other
   list=$(timeout 5 wlr-randr) || return 1
-  output=${OUTPUT:-$(awk '/^[^ ]/ { print $1; exit }' <<<"$list")}
+  output=$(pick_output <<<"$list")
   [[ -n $output ]] || return 1
+  # Un secondo schermo collegato dopo non deve prendersi la pagina.
+  OUTPUT=${OUTPUT:-$output}
+  set_page_mode "$output" "$list" || return 1
+  # Dopo, così resta sempre accesa almeno un'uscita.
+  while read -r other; do
+    [[ -n $other ]] || continue
+    timeout 5 wlr-randr --output "$other" --off || return 1
+    echo "Schermo $other spento: la pagina resta su $output"
+  done < <(other_outputs "$output" <<<"$list")
+}
+
+set_page_mode() {
+  local output=$1 list=$2
   mode_is_current "$output" <<<"$list" && return 0
   # Il kernel non elenca 1024x600 per questo pannello: serve una modalità personalizzata.
-  timeout 5 wlr-randr --output "$output" --custom-mode "$MODE" --scale 1 || return 1
+  timeout 5 wlr-randr --output "$output" --on --custom-mode "$MODE" --scale 1 || return 1
   echo "Schermo $output impostato a $MODE"
 }
 

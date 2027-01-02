@@ -25,7 +25,7 @@ function installBrowser() {
     getSize: () => ({ x: 700, y: 370 }),
   });
   globalThis.L = stub({ map: () => map });
-  globalThis.document = { getElementById: () => stub(), createElement: () => stub(), body: {} };
+  globalThis.document = { getElementById: () => stub(), addEventListener() {}, createElement: () => stub(), body: {} };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
   globalThis.ResizeObserver = class {
     observe() {}

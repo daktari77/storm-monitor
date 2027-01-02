@@ -19,6 +19,10 @@ from storm_monitor.geo import bearing_deg, distance_km
 MAX_STRIKES = 20000
 # Entro questa distanza i fulmini hanno la precedenza, in memoria e sulla mappa.
 NEAR_KM = 150
+# La tendenza confronta due intervalli di 10 minuti, ognuno con almeno 3 fulmini.
+TREND_BLOCK_S = 600
+TREND_STRIKES = 3
+TREND_KM = 5
 
 # (istante, progressivo, lat, lon, distanza dal QTH)
 type _Entry = tuple[float, int, float, float, float | None]
@@ -41,6 +45,7 @@ class Level(IntEnum):
 
 class Event(Enum):
     ATTENTION_STARTED = "attention_started"
+    ATTENTION_CLEARED = "attention_cleared"
     ALARM_STARTED = "alarm_started"
     ALARM_CLEARED = "alarm_cleared"
     DATA_LOST = "data_lost"
@@ -206,6 +211,7 @@ class AlarmMachine:
                 events.append(Event.ALARM_CLEARED)
             if self._expired(self._attention_at, now):
                 self._attention_at = None
+                events.append(Event.ATTENTION_CLEARED)
         return events
 
     def restore(self, level: Level, now: float) -> None:
@@ -270,6 +276,37 @@ class AlarmMachine:
             bearing_deg=bearing_deg(*origin, lat, lon),
             age_s=max(0.0, now - at),
         )
+
+    def count(self, now: float) -> int:
+        """Fulmini entro la soglia di attenzione nella finestra mostrata, 30 minuti."""
+        return sum(
+            1
+            for at, *_, km in self._near
+            if at >= now - self._shown_s and km <= self._attention_km
+        )
+
+    def trend(self, now: float) -> str | None:
+        """Come si muove il temporale: "closer", "away", "steady"; None se non si può dire.
+
+        Solo un'indicazione: soglie e cessato allarme non ne dipendono. Gli intervalli
+        partono dal fulmine più nuovo, perché la fonte li consegna in ritardo.
+        """
+        last = max((at for at, *_ in self._near), default=None)
+        if last is None or now - last > 2 * TREND_BLOCK_S:
+            return None
+        blocks: tuple[list[float], list[float]] = ([], [])
+        for at, *_, km in self._near:
+            block = int((last - at) // TREND_BLOCK_S)
+            if block < len(blocks):
+                blocks[block].append(km)
+        if min(map(len, blocks)) < TREND_STRIKES:
+            return None
+        # Più fulmini vicini, non uno solo: un lampo isolato non fa una tendenza.
+        recent, before = (sum(heapq.nsmallest(TREND_STRIKES, block)) for block in blocks)
+        change = (recent - before) / TREND_STRIKES
+        if abs(change) < TREND_KM:
+            return "steady"
+        return "closer" if change < 0 else "away"
 
     def recent_strikes(
         self, now: float, limit: int, near: tuple[float, float] | None = None

@@ -45,7 +45,8 @@ class Pass:
     max_elevation: float
     rise_azimuth: float
     set_azimuth: float
-    track: list[tuple[datetime, float, float]]  # Ora, azimut, elevazione.
+    # Ora, azimut, elevazione e velocità di allontanamento in km/s, per il Doppler.
+    track: list[tuple[datetime, float, float, float]]
 
 
 @functools.cache
@@ -107,12 +108,17 @@ def _satellite_passes(
     result = []
     for rise, (elevation, culmination), end_time in found:
         moments = _track_times(rise, end_time)
-        altitudes, azimuths, _ = (satellite - place).at(ts.from_datetimes(moments)).altaz()
+        seen = (satellite - place).at(ts.from_datetimes(moments))
+        altitudes, azimuths, _ = seen.altaz()
+        distance, velocity = seen.position.km, seen.velocity.km_per_s
+        receding = (distance * velocity).sum(axis=0) / np.linalg.norm(distance, axis=0)
         track = [
-            (when, float(az), float(el))
-            for when, az, el in zip(moments, azimuths.degrees, altitudes.degrees, strict=True)
+            (when, float(az), float(el), float(speed))
+            for when, az, el, speed in zip(
+                moments, azimuths.degrees, altitudes.degrees, receding, strict=True
+            )
         ]
-        if not all(math.isfinite(el) for _, _, el in track):
+        if not all(math.isfinite(el) for _, _, el, _ in track):
             raise ValueError("satellite decaduto")
         result.append(
             Pass(

@@ -74,6 +74,15 @@ export function amountText(value) {
   return `${value.toLocaleString("it-IT", { maximumFractionDigits: digits })} µg/m³`;
 }
 
+const STORM_TRENDS = {
+  closer: "in avvicinamento",
+  away: "in allontanamento",
+  steady: "stazionario",
+};
+
+/** Come si muove il temporale; testo vuoto se non si può dire. */
+export const stormTrendText = (trend) => STORM_TRENDS[trend] ?? "";
+
 /** Rischi delle prossime ore; testo vuoto se non c'è nulla da segnalare. */
 export function outlookText(outlook, now) {
   const hour = (instant) => new Date(instant).getHours();

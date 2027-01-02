@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  dopplerHz,
+  movingFrequencyText,
   countdownText,
   createPassLoader,
   frequencyText,
@@ -30,11 +32,11 @@ const pass = (norad_id, startMinutes, minutes = 10, changes = {}) => ({
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} ≠ ${expected}`);
 
 test("azimut ed elevazione si interpolano lungo la traccia", () => {
-  const track = [[T0, 100, 0], [T0 + 10_000, 110, 4], [T0 + 20_000, 130, 6]];
-  assert.deepEqual(positionAt(track, T0), { azimuth: 100, elevation: 0 });
-  assert.deepEqual(positionAt(track, T0 + 2500), { azimuth: 102.5, elevation: 1 });
-  assert.deepEqual(positionAt(track, T0 + 15_000), { azimuth: 120, elevation: 5 });
-  assert.deepEqual(positionAt(track, T0 + 20_000), { azimuth: 130, elevation: 6 });
+  const track = [[T0, 100, 0, -6], [T0 + 10_000, 110, 4, 0], [T0 + 20_000, 130, 6, 2]];
+  assert.deepEqual(positionAt(track, T0), { azimuth: 100, elevation: 0, speed: -6 });
+  assert.deepEqual(positionAt(track, T0 + 2500), { azimuth: 102.5, elevation: 1, speed: -4.5 });
+  assert.deepEqual(positionAt(track, T0 + 15_000), { azimuth: 120, elevation: 5, speed: 1 });
+  assert.deepEqual(positionAt(track, T0 + 20_000), { azimuth: 130, elevation: 6, speed: 2 });
 });
 
 test("fuori dal passaggio non c'è posizione", () => {
@@ -175,4 +177,13 @@ test("dopo un errore si riprova alla chiamata successiva", async () => {
   bench.requests[1].resolve("passaggi");
   await settle();
   assert.deepEqual(bench.accepted, ["passaggi"]);
+});
+
+test("la discesa si corregge con il Doppler", () => {
+  assert.equal(movingFrequencyText(dopplerHz(437_800_000, 0)), "437,8000");
+  // A 7 km/s in avvicinamento si sente circa 10 kHz più in alto.
+  assert.equal(movingFrequencyText(dopplerHz(437_800_000, -7)), "437,8102");
+  assert.equal(movingFrequencyText(dopplerHz(437_800_000, 7)), "437,7898");
+  assert.equal(movingFrequencyText(dopplerHz(null, 7)), "–");
+  assert.equal(movingFrequencyText(15_003_400_000), "15003,400");
 });

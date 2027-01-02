@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { locatorToLatLon } from "../storm_monitor/static/js/locator.js";
-import { positionLabel } from "../storm_monitor/static/js/settings.js";
+import { nextDistance, positionLabel } from "../storm_monitor/static/js/settings.js";
 
 const at = ({ lat, lon }) => ({ qth_lat: lat, qth_lon: lon });
 const square = (locator) => ({ locator, note: "centro del quadrato" });
@@ -31,4 +31,9 @@ test("dalla LAN la posizione è arrotondata: non si dice che è il centro", () =
     locator: "JN61",
     note: "",
   });
+});
+
+test("la distanza dei terremoti arriva fino a «tutti»", () => {
+  assert.deepEqual([100, 300, 2000, 0].map((km) => nextDistance(km, 1)), [200, 500, 0, 0]);
+  assert.deepEqual([0, 200, 100, 250].map((km) => nextDistance(km, -1)), [2000, 100, 100, 200]);
 });
