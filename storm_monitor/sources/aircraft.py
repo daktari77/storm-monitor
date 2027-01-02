@@ -41,6 +41,8 @@ class Aircraft:
     speed_kmh: int | None
     track: float | None
     climb_ms: float | None
+    # Età della posizione quando la fonte ha risposto.
+    seen_s: float
 
 
 def _number(value: object, low: float, high: float) -> float | None:
@@ -66,7 +68,8 @@ def _parse_one(item: object) -> Aircraft | None:
     lon = _number(item.get("lon"), -180, 180)
     if code is None or lat is None or lon is None:
         return None
-    if _number(item.get("seen_pos", 0), 0, MAX_SEEN_S) is None:
+    seen = _number(item.get("seen_pos", 0), 0, MAX_SEEN_S)
+    if seen is None:
         return None
     altitude = _number(item.get("alt_baro"), -2000, 100_000)
     if altitude is None:
@@ -83,6 +86,7 @@ def _parse_one(item: object) -> Aircraft | None:
         speed_kmh=_scaled(_number(item.get("gs"), 0, 3000), _KNOT_KMH),
         track=_number(item.get("track"), 0, 360),
         climb_ms=None if climb is None else round(climb * _FOOT_M / 60, 1),
+        seen_s=seen,
     )
 
 
@@ -116,6 +120,7 @@ class AircraftSource:
         self._feed: Feed[list[Aircraft]] | None = None
         self._asked_for: Place | None = None
         self._next = 0.0
+        self._read_at = 0.0
         self._woken = False
 
     def _new_feed(self, place: Place) -> Feed[list[Aircraft]]:
@@ -135,7 +140,7 @@ class AircraftSource:
         async with self._lock:
             place = self._place()
             if place is None:
-                return {"status": "no_qth", "updated_at": None, "aircraft": []}
+                return {"status": "no_qth", "updated_at": None, "age_s": None, "aircraft": []}
             if place != self._asked_for:
                 # Gli aerei di un altro luogo non servono più.
                 self._feed, self._asked_for, self._next = self._new_feed(place), place, 0.0
@@ -143,12 +148,15 @@ class AircraftSource:
             if self._woken or self._clock() >= self._next:
                 # Prima della richiesta: una sveglia arrivata nel frattempo vale ancora.
                 self._woken = False
-                await feed.refresh(self._client)
+                if await feed.refresh(self._client):
+                    self._read_at = self._clock()
                 # Un margine: la pagina chiede con lo stesso ritmo.
                 self._next = self._clock() + feed.next_delay_s() - 1
             old = feed.stale
             return {
                 "status": "error" if old else "ready",
                 "updated_at": feed.updated_at,
+                # Con `seen_s` dice alla pagina da quanto ogni aereo ha superato la posizione.
+                "age_s": None if old else round(self._clock() - self._read_at, 1),
                 "aircraft": [] if old else feed.value,
             }

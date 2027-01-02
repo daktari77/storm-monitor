@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { climbText, planeName, planeShape, planesStatus, shownPlane } from "../storm_monitor/static/js/planes.js";
+import { climbText, movedPlane, planeName, planeShape, planesStatus, shownPlane } from "../storm_monitor/static/js/planes.js";
 
 test("il nome è il volo, poi le marche, poi il codice", () => {
   assert.equal(planeName({ flight: "ITY1", registration: "I-ABCD", hex: "4ca" }), "ITY1");
@@ -31,4 +31,22 @@ test("si mostra l'aereo scelto, altrimenti il più vicino", () => {
 test("un errore non sembra un cielo vuoto", () => {
   assert.equal(planesStatus({ status: "error", aircraft: [] }), "AEREI: DATI ASSENTI");
   assert.match(planesStatus({ status: "ready", updated_at: "2026-12-30T12:00:00Z", aircraft: [] }), /^0 aerei/);
+});
+
+test("fra un dato e l'altro l'aereo avanza lungo la rotta", () => {
+  const plane = { lat: 42, lon: 12, track: 0, speed_kmh: 720 };
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-3, `${actual} ${expected}`);
+  const [north, same] = movedPlane(plane, 10);
+  near((north - 42) * 111.2, 2);
+  near(same, 12);
+  const [flat, east] = movedPlane({ ...plane, track: 90 }, 10);
+  near(flat, 42);
+  near((east - 12) * 111.2 * Math.cos((42 * Math.PI) / 180), 2);
+});
+
+test("senza rotta o velocità l'aereo sta fermo; la stima si ferma a un minuto", () => {
+  const plane = { lat: 42, lon: 12, track: 45, speed_kmh: 900 };
+  assert.deepEqual(movedPlane({ ...plane, track: null }, 10), [42, 12]);
+  assert.deepEqual(movedPlane({ ...plane, speed_kmh: null }, 10), [42, 12]);
+  assert.deepEqual(movedPlane(plane, 600), movedPlane(plane, 60));
 });

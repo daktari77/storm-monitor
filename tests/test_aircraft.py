@@ -59,8 +59,10 @@ async def test_one_request_per_interval_and_no_old_positions():
         assert asked == ["/v2/point/41.90/12.50/160"]
         now += INTERVAL_S
         status = 500
-        # Un errore isolato non svuota la mappa.
-        assert (await source.view())["status"] == "ready" and len(asked) == 2
+        # Un errore isolato non svuota la mappa, e l'età resta quella dell'ultimo dato buono.
+        view = await source.view()
+        assert view["status"] == "ready" and len(asked) == 2
+        assert view["age_s"] == INTERVAL_S
         now += 3 * INTERVAL_S
         view = await source.view()
         assert (view["status"], view["aircraft"]) == ("error", [])

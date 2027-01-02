@@ -5,6 +5,10 @@ import { addBasemap, themeColor } from "./basemap.js";
 import { localTime } from "./format.js";
 
 const POLL_MS = 10_000;
+const MOVE_MS = 1000;
+// Oltre questa età la posizione stimata non è più credibile: l'aereo resta fermo.
+const MAX_GUESS_S = 60;
+const KM_PER_DEGREE = 111.2;
 const VIEW_RADIUS_KM = 100;
 const DEFAULT_VIEW = { center: [42.3, 12.5], zoom: 6 };
 // Sotto questa variazione, in m/s, il volo è livellato.
@@ -31,6 +35,15 @@ export function planeShape(track) {
   const angle = ((track ?? 0) * Math.PI) / 180;
   const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
   return PLANE.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]);
+}
+
+/** Posizione stimata dopo `seconds`, a rotta e velocità costanti. */
+export function movedPlane({ lat, lon, track, speed_kmh }, seconds) {
+  if (track === null || speed_kmh === null) return [lat, lon];
+  const km = (speed_kmh * Math.min(Math.max(seconds, 0), MAX_GUESS_S)) / 3600;
+  const angle = (track * Math.PI) / 180;
+  const perLon = KM_PER_DEGREE * Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
+  return [lat + (km * Math.cos(angle)) / KM_PER_DEGREE, lon + (km * Math.sin(angle)) / perLon];
 }
 
 /** L'aereo toccato, finché si vede; altrimenti il più vicino. */
@@ -62,7 +75,11 @@ export function createPlanesPage() {
   let reply = null;
   let open = false;
   let timer = null;
+  let mover = null;
   let turn = 0;
+  // Quando è arrivata la risposta, e i simboli disegnati da muovere.
+  let receivedAt = 0;
+  let drawn = [];
 
   function createView() {
     const map = L.map("planes-map", {
@@ -144,20 +161,35 @@ export function createPlanesPage() {
     for (const [id, text] of Object.entries(texts)) byId(id).textContent = text;
   }
 
+  /** L'aereo dove dovrebbe essere adesso, con la distanza. */
+  function guess(plane) {
+    const since = (performance.now() - receivedAt) / 1000;
+    const [lat, lon] = movedPlane(plane, since + (reply.age_s ?? 0) + (plane.seen_s ?? 0));
+    const distance_km = qth ? L.latLng(qth).distanceTo([lat, lon]) / 1000 : 0;
+    return { ...plane, lat, lon, distance_km };
+  }
+
+  /** Fra un dato e l'altro sposta i simboli, senza rifarli né chiedere nulla. */
+  function move() {
+    for (const { marker, plane, main } of drawn) {
+      const now = guess(plane);
+      marker.setLatLng([now.lat, now.lon]);
+      if (main) showDetails(now);
+    }
+  }
+
   function draw() {
     if (!view) return;
-    const center = qth && L.latLng(qth);
-    const planes = (reply?.aircraft ?? []).map((plane) => ({
-      ...plane,
-      distance_km: center ? center.distanceTo([plane.lat, plane.lon]) / 1000 : 0,
-    }));
+    const sources = new Map((reply?.aircraft ?? []).map((plane) => [plane.hex, plane]));
+    const planes = [...sources.values()].map(guess);
     const shown = shownPlane(planes, chosen);
     // Un aereo uscito dalla zona non torna scelto da solo.
     if (reply?.status === "ready" && shown?.hex !== chosen) chosen = null;
     view.planes.clearLayers();
+    drawn = [];
     // Per ultimo quello mostrato, che resta sopra.
     for (const plane of [...planes.filter((p) => p !== shown), ...(shown ? [shown] : [])]) {
-      new view.PlaneMarker([plane.lat, plane.lon], {
+      const marker = new view.PlaneMarker([plane.lat, plane.lon], {
         renderer: view.renderer,
         radius: 15,
         shape: planeShape(plane.track),
@@ -169,6 +201,7 @@ export function createPlanesPage() {
           draw();
         })
         .addTo(view.planes);
+      drawn.push({ marker, plane: sources.get(plane.hex), main: plane === shown });
     }
     byId("planes-status").textContent = reply ? planesStatus(reply) : "AEREI IN CARICAMENTO";
     showDetails(shown);
@@ -186,6 +219,7 @@ export function createPlanesPage() {
     // Nel frattempo la pagina può essere stata chiusa o riaperta.
     if (!open || mine !== turn) return;
     reply = next;
+    receivedAt = performance.now();
     timer = setTimeout(poll, POLL_MS);
     draw();
   }
@@ -208,12 +242,15 @@ export function createPlanesPage() {
       drawPosition();
       draw();
       poll();
+      clearInterval(mover);
+      mover = setInterval(move, MOVE_MS);
     },
     hide() {
       open = false;
       chosen = null;
       turn += 1;
       clearTimeout(timer);
+      clearInterval(mover);
     },
     update({ settings, night: dark }) {
       const next = settings.qth_lat === null ? null : [settings.qth_lat, settings.qth_lon];
