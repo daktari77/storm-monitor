@@ -718,36 +718,21 @@ function collectBoxes(minFont) {
   }
   if (document.querySelector(".leaflet-zoom-anim")) problems.push("la mappa è ancora in movimento");
 
-  const rings = [...document.querySelectorAll(".ring-label span")];
   const cities = [...document.querySelectorAll(".city-name")];
   for (const element of cities) {
     boxes.push(describe(element, element.getBoundingClientRect(), { role: "city", clip: plain(document.getElementById("map").getBoundingClientRect()) }));
   }
-  for (const element of rings) {
-    boxes.push(
-      describe(element, element.getBoundingClientRect(), { role: "ring", avoid: ["city", "panel"] }),
-    );
-  }
   const mark = document.querySelector(".qth-mark");
-  if (mark?.checkVisibility() && rings.length) {
-    // I cerchi sono disegnati sul canvas: il raggio si ricava dalla scritta più lontana.
-    const { x, y, width, height } = mark.getBoundingClientRect();
-    const center = { x: x + width / 2, y: y + height / 2 };
-    const radius = Math.max(
-      ...rings.map((e) => {
-        const rect = e.getBoundingClientRect();
-        return Math.min(Math.abs(rect.top - center.y), Math.abs(rect.bottom - center.y));
-      }),
-    );
-    const area = { x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius };
-    // I riquadri aperti a richiesta non devono coprire la stazione né i cerchi.
+  if (mark?.checkVisibility()) {
+    // I riquadri aperti a richiesta non devono coprire la stazione.
+    const area = mark.getBoundingClientRect();
     for (const element of document.querySelectorAll("#forecast, #quake-list")) {
       const box = element.getBoundingClientRect();
-      const apart = box.x >= area.x + area.width || area.x >= box.x + box.width
-        || box.y >= area.y + area.height || area.y >= box.y + box.height;
-      if (box.width && !apart) problems.push(`«${element.id}» copre i cerchi attorno al QTH`);
+      const apart = box.left >= area.right || area.left >= box.right
+        || box.top >= area.bottom || area.top >= box.bottom;
+      if (box.width && !apart) problems.push(`«${element.id}» copre la stazione`);
     }
-    boxes.push(describe(mark, area, { role: "rings", name: "cerchi attorno al QTH", avoid: ["panel"] }));
+    boxes.push(describe(mark, area, { role: "station", name: "stazione", avoid: ["panel"] }));
   }
   return { boxes, problems };
 }

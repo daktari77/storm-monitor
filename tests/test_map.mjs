@@ -68,16 +68,16 @@ test("una mappa senza fulmini dice se i dati mancano o sono nascosti", async () 
   assert.equal(strikeStatusText({ ...cut, source_ok: true }, false), "FULMINI NASCOSTI");
 });
 
-test("il nome di una città lascia libere le scritte dei cerchi", async () => {
+test("il nome di una città lascia libere le zone riservate", async () => {
   const { placeLabel } = await import("../storm_monitor/static/js/basemap.js");
   const city = { x: 100, y: 100, width: 60 };
   assert.equal(placeLabel(city, []).side, "right");
-  const ring = { x: 110, y: 95, width: 50, height: 20 };
-  assert.equal(placeLabel(city, [ring]).side, "left");
-  assert.equal(placeLabel(city, [ring, { x: 60, y: 95, width: 20, height: 20 }]), null);
+  const taken = { x: 110, y: 95, width: 50, height: 20 };
+  assert.equal(placeLabel(city, [taken]).side, "left");
+  assert.equal(placeLabel(city, [taken, { x: 60, y: 95, width: 20, height: 20 }]), null);
   // Due nomi già scritti tengono libero il proprio posto.
   assert.equal(placeLabel({ ...city, x: 90 }, [placeLabel(city, [])]).side, "left");
-  assert.equal(placeLabel({ ...city, y: 160 }, [ring]).side, "right");
+  assert.equal(placeLabel({ ...city, y: 160 }, [taken]).side, "right");
 });
 
 test("il rilievo è locale e si ingrandisce oltre il suo dettaglio", async () => {

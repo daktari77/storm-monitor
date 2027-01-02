@@ -1,4 +1,4 @@
-// Pagina Mappa: posizione, cerchi delle soglie, radar, fulmini, terremoti e scelta di un punto.
+// Pagina Mappa: posizione, radar, fulmini, terremoti e scelta di un punto.
 
 import { createAirMap } from "./airmap.js";
 import { addBasemap, themeColor } from "./basemap.js";
@@ -9,11 +9,8 @@ import { createRadar } from "./radar.js";
 import { createWind } from "./wind.js";
 
 const VIEW_RADIUS_KM = 150;
-const KM_PER_DEGREE = 111.2;
-const MIN_LABELED_RADIUS_PX = 20;
 const DEFAULT_VIEW = { center: [42.3, 12.5], zoom: 5 };
-// Misure in pixel delle scritte dei cerchi e del simbolo della posizione.
-const RING_LABEL = [70, 22];
+// Misure in pixel del simbolo della posizione.
 const MARK = [40, 40];
 const HOUR_MS = 3_600_000;
 // Età massima in ore di ogni fascia; il riempimento cala insieme al colore.
@@ -126,7 +123,6 @@ export function createMapPage() {
   });
 
   let qth = null;
-  let thresholds = null;
   let night = null;
   let drawnPosition = "";
   let drawnQuakes = "";
@@ -164,36 +160,11 @@ export function createMapPage() {
   function drawPosition() {
     position.clearLayers();
     reserved = [];
-    if (qth) drawRings();
-    basemap.relabel();
-  }
-
-  function drawRings() {
-    const { attention_km, alarm_km } = thresholds;
-    // Le scritte stanno fuori dai cerchi, una sotto e una sopra, per non toccarsi.
-    const rings = [
-      { km: attention_km, dashArray: "3 6", side: -1, iconAnchor: [35, -2] },
-      { km: alarm_km, dashArray: null, side: 1, iconAnchor: [35, 24] },
-    ];
-    const center = map.project(qth);
-    for (const { km, dashArray, side, iconAnchor } of rings) {
-      // Linea sottile e velata, per non coprire la mappa; l'alone scuro la stacca dalla pioggia.
-      for (const line of [
-        { color: themeColor("--shadow"), weight: 4, opacity: 0.25 },
-        { color: themeColor("--ring"), weight: 1.5, opacity: 0.7, dashArray },
-      ]) {
-        L.circle(qth, { radius: km * 1000, fill: false, interactive: false, ...line }).addTo(position);
-      }
-      const edge = [qth[0] + (side * km) / KM_PER_DEGREE, qth[1]];
-      if (Math.abs(map.project(edge).y - center.y) < MIN_LABELED_RADIUS_PX) continue;
-      const label = document.createElement("span");
-      label.textContent = `${km} km`;
-      const icon = L.divIcon({ className: "ring-label", html: label, iconSize: RING_LABEL, iconAnchor });
-      L.marker(edge, { icon, interactive: false, keyboard: false }).addTo(position);
-      reserved.push({ point: edge, size: RING_LABEL, anchor: iconAnchor });
+    if (qth) {
+      reserved.push({ point: qth, size: MARK, anchor: [MARK[0] / 2, MARK[1] / 2] });
+      L.marker(qth, { icon: targetIcon(), interactive: false, keyboard: false }).addTo(position);
     }
-    reserved.push({ point: qth, size: MARK, anchor: [MARK[0] / 2, MARK[1] / 2] });
-    L.marker(qth, { icon: targetIcon(), interactive: false, keyboard: false }).addTo(position);
+    basemap.relabel();
   }
 
   function drawQuakes(quakes, now) {
@@ -264,10 +235,8 @@ export function createMapPage() {
     const next = settings.qth_lat === null ? null : [settings.qth_lat, settings.qth_lon];
     const moved = String(next) !== String(qth);
     qth = next;
-    // Prima delle soglie: centrare la mappa ridisegna subito i cerchi.
-    thresholds = settings;
     if (moved) recenter();
-    const positionKey = JSON.stringify([qth, settings.attention_km, settings.alarm_km]);
+    const positionKey = JSON.stringify(qth);
     if (themeChanged || positionKey !== drawnPosition) drawPosition();
     drawnPosition = positionKey;
 

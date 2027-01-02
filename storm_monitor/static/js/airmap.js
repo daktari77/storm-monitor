@@ -8,7 +8,7 @@ const byId = (id) => document.getElementById(id);
 
 export function createAirMap(map) {
   const pane = map.createPane("air");
-  // La stessa altezza del radar: sopra terra e confini, sotto cerchi e fulmini.
+  // La stessa altezza del radar: sopra terra e confini, sotto terremoti e fulmini.
   pane.style.zIndex = 205;
   pane.style.pointerEvents = "none";
 

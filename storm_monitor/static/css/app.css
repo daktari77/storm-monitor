@@ -185,7 +185,7 @@ body.alarm-reduced .air-box { display: none; }
 
 /* --- Prossime 24 ore --- */
 
-/* Bassa, al posto della legenda: la stazione e i cerchi restano scoperti. */
+/* Bassa, al posto della legenda: la stazione resta scoperta. */
 .forecast {
   --names: 92px;
   position: fixed;
@@ -382,7 +382,7 @@ nav button[aria-current], .gear[aria-current], .tabs [aria-selected="true"] {
 /* I tre livelli insieme fanno un bersaglio abbastanza alto senza ingrandire la legenda. */
 .legend-open { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; line-height: inherit; text-shadow: inherit; pointer-events: auto; }
 #quake-status { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
-/* Di lato: la stazione e i cerchi restano scoperti. */
+/* Di lato: la stazione resta scoperta. */
 .quake-list { position: absolute; z-index: 1000; inset: 0 0 0 auto; width: 320px; display: flex; flex-direction: column; border-left: 2px solid var(--line); background: var(--panel); font-size: 18px; }
 .quake-list[hidden] { display: none; }
 .quake-list > p { padding: 8px 12px; color: var(--muted); }
@@ -439,7 +439,7 @@ body.night .leaflet-relief-pane, body.night .relief-key i { opacity: 0.3; }
 .air-on .city-name { text-shadow: 0 0 2px var(--shadow), 0 0 3px var(--shadow), 0 0 4px var(--shadow), 0 0 5px var(--shadow); }
 body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6); }
 
-.city, .ring-label { color: var(--city); white-space: nowrap; line-height: 22px; font-size: 18px; }
+.city { color: var(--city); white-space: nowrap; line-height: 22px; font-size: 18px; }
 /* Il nome sta a destra del punto, o a sinistra se di là è occupato. */
 .city-name {
   position: absolute;
@@ -452,14 +452,6 @@ body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6)
 }
 .city-name.left { right: -3px; left: auto; flex-direction: row-reverse; }
 .city-name::before { content: ""; flex: none; width: 6px; height: 6px; background: currentColor; }
-.ring-label {
-  color: var(--ring);
-  font-size: 16px;
-  text-align: center;
-  /* Il contorno scuro stacca la distanza da pioggia e fulmini senza coprire la mappa. */
-  text-shadow: 0 0 2px var(--shadow), 0 0 2px var(--shadow), 0 0 4px var(--shadow);
-}
-.ring-label span { padding: 0 4px; }
 .qth-mark { color: var(--text); }
 .qth-mark .icon { width: 40px; height: 40px; display: block; filter: drop-shadow(0 0 2px var(--shadow)) drop-shadow(0 0 2px var(--shadow)); }
 

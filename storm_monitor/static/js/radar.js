@@ -98,7 +98,7 @@ const byId = (id) => document.getElementById(id);
 
 export function createRadar(map, { now = () => performance.now(), onToggle = () => {} } = {}) {
   const pane = map.createPane("radar");
-  // Sopra terra e confini, sotto cerchi e terremoti.
+  // Sopra terra e confini, sotto terremoti e fulmini.
   pane.style.zIndex = 205;
   pane.style.pointerEvents = "none";
 

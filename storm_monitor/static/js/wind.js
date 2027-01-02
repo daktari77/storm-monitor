@@ -44,7 +44,7 @@ export function arrowLines([toEast, toNorth]) {
 
 export function createWind(map) {
   const pane = map.createPane("wind");
-  // Sopra pioggia e aria, sotto cerchi, terremoti e fulmini.
+  // Sopra pioggia e aria, sotto terremoti e fulmini.
   pane.style.zIndex = 206;
   pane.style.pointerEvents = "none";
   const renderer = L.canvas({ pane: "wind" });
