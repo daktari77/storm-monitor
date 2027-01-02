@@ -9,6 +9,7 @@ import { createQuakeNotice } from "./quakes.js";
 import { createRadioPage } from "./radio.js";
 import { createSatellitesPage } from "./satellites.js";
 import { createSettingsPage } from "./settings.js";
+import { createWarning } from "./warning.js";
 
 const LOST_AFTER_MS = 15_000;
 const IDLE_MS = 2 * 60_000;
@@ -126,6 +127,7 @@ function start() {
   // Per primo: un errore in una pagina non deve togliere l'allarme.
   const alarm = createAlarmView();
   alarm.onResize(() => tick());
+  const warning = createWarning();
   const forecast = createForecast();
   const quakeNotice = createQuakeNotice();
   addPage("map", createMapPage);
@@ -161,6 +163,8 @@ function start() {
     showPressure(state.pressure);
     forecast.update(state, alarm.active);
     showAir(state.air, state.lightning, state.settings.air_limit);
+    const near = alarm.active || ["attention", "alarm"].includes(state.lightning.display);
+    warning.update(state.weather_alert ?? null, near);
     tick();
     for (const name of pages.keys()) call(name, "update", state);
     const opening = first && firstPage(state, currentPage);
@@ -238,7 +242,7 @@ function start() {
     const outlook = linked ? outlookText(state.outlook, serverNow) : "";
     byId("outlook").textContent = outlook;
     byId("outlook").hidden = !outlook;
-    byId("lightning").classList.toggle("tight", outlook.length > TIGHT_OUTLOOK && !byId("air").hidden);
+    byId("lightning").classList.toggle("tight", outlook.length > TIGHT_OUTLOOK && !(byId("air").hidden && byId("warning").hidden));
     byId("link").setAttribute("aria-label", linked ? "Collegato al server" : "Non collegato");
     byId("notice-lost").hidden = connection === "ok";
     byId("last-data").textContent = state
@@ -254,6 +258,7 @@ function start() {
       lastTouch = now;
       // `hide` chiude anche la scelta di un punto rimasta aperta.
       openAir(false);
+      warning.close();
       forecast.close();
       call(currentPage, "hide");
       showPage(homePage(state));
@@ -277,6 +282,7 @@ function start() {
   // Un tocco altrove chiude il riquadro.
   document.addEventListener("click", ({ target }) => {
     if (!target.closest("#air, #air-box")) openAir(false);
+    if (!target.closest("#warning, #warning-box")) warning.close();
   });
   document.addEventListener("contextmenu", (event) => event.preventDefault());
 

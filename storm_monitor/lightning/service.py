@@ -96,6 +96,7 @@ class _Message:
     wanted: Callable[[], bool]
     alarm: _Alarm | None = None
     alert: _Alert | None = None
+    done: Callable[[bool], Awaitable[None]] | None = None
 
 
 class AlarmService:
@@ -384,6 +385,16 @@ class AlarmService:
 
     # --- Telefono -------------------------------------------------------------
 
+    def send_notice(self, text: str, done: Callable[[bool], Awaitable[None]]) -> bool:
+        """Mette in coda un avviso meno urgente dei fulmini; `done` ne riceve l'esito.
+
+        Un evento vero lo fa decadere. Rende False se le notifiche sono spente.
+        """
+        if not (self._store.current.notifications and self._notifier.configured):
+            return False
+        self._outbox.put_nowait(_Message(text, self._until_real_event(), done=done))
+        return True
+
     def _until_real_event(self) -> Callable[[], bool]:
         """Una prova non deve mai trattenere in coda un avviso vero."""
         events = self._real_events
@@ -431,6 +442,11 @@ class AlarmService:
                 message.alarm.delivered |= delivered
             if message.alert is not None:
                 message.alert.informed |= delivered
+            if message.done is not None:
+                try:
+                    await message.done(delivered)
+                except Exception as error:  # noqa: BLE001
+                    _log.error("Esito dell'avviso non registrato (%s)", type(error).__name__)
             self._save_if_changed()
             if message.text == TEST_TEXT:
                 self._test_pending = False

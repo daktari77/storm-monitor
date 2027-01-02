@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import re
+import time
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,11 +33,11 @@ from storm_monitor.lightning.service import (
     approximate,
 )
 from storm_monitor.lightning.source import LightningSource
-from storm_monitor.notify import TelegramNotifier
+from storm_monitor.notify import TelegramNotifier, weather_alert_text
 from storm_monitor.passes import Pass, PassInputs, PassPlanner, elements_are_old
 from storm_monitor.power import PowerOffRefused, power_off
 from storm_monitor.propagation import band_conditions
-from storm_monitor.settings import ISS_NORAD_ID, SettingsStore, is_night
+from storm_monitor.settings import ISS_NORAD_ID, SettingsStore, is_night, write_atomic
 from storm_monitor.sound import SoundPlayer
 from storm_monitor.sources import (
     air_map,
@@ -48,6 +49,7 @@ from storm_monitor.sources import (
     satellites,
     space_weather,
     weather,
+    weather_alert,
     wind,
 )
 from storm_monitor.sun import sun_times
@@ -246,6 +248,14 @@ def _describe(error: BaseException) -> str:
     return f"{type(error).__name__}, {file}:{trace.tb_lineno}"
 
 
+def _read_alert_sent(path: Path) -> str | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return value if isinstance(value, str) else None
+
+
 class Monitor:
     """Dati correnti del monitor e invio ai client collegati."""
 
@@ -313,6 +323,7 @@ class Monitor:
                     clock_ok=lambda: self.clock_synced is True,
                 ),
                 Feed("dpc", radar_dpc.INTERVAL_S, dpc.fetch),
+                Feed("weather_alert", weather_alert.INTERVAL_S, weather_alert.AlertSource().fetch),
                 Feed("rainviewer", rainviewer.INTERVAL_S, rainviewer.fetch_rainviewer),
                 satellites.ElementsFeed(data_dir / "elements.json"),
                 satellites.TransmittersFeed(
@@ -321,6 +332,10 @@ class Monitor:
             )
         }
         self.passes = PassPlanner(self._pass_inputs, self.notify)
+        # Ultimo bollettino di allerta arrivato sul telefono: un solo messaggio per ciascuno.
+        self._alert_file = data_dir / "weather_alert.json"
+        self._alert_sent = _read_alert_sent(self._alert_file)
+        self._alert_retry_at = -math.inf
         # Ultima risposta di /api/passes e suo testo: una per il monitor, una per la LAN.
         self._passes_text: dict[bool, tuple[dict, str]] = {}
         self._passes_locks = {True: asyncio.Lock(), False: asyncio.Lock()}
@@ -555,6 +570,7 @@ class Monitor:
             "outlook": local and local.outlook(now),
             "forecast": local and local.forecast(now),
             "air": value["air"] if air_current else None,
+            "weather_alert": self.weather_alert_view(precise=precise, now=now),
             "air_map": self.air_map_view(),
             "wind": self.wind_view(),
             # Da un bollettino vecchio non si ricava una stima per adesso.
@@ -576,9 +592,35 @@ class Monitor:
         """Stato in formato JSON."""
         return json.dumps(_plain(self.state(precise=precise)), allow_nan=False)
 
+    def weather_alert_view(self, *, precise: bool, now: datetime) -> dict | None:
+        feed = self.feeds["weather_alert"]
+        place = self._place(precise=precise)
+        return weather_alert.view(feed.value, place, now.astimezone().date(), stale=feed.stale)
+
+    def _announce_weather_alert(self) -> None:
+        """Avvisa il telefono di un'allerta arancione o rossa; se non arriva, riprova più tardi."""
+        now = time.monotonic()
+        if now < self._alert_retry_at or self.feeds["weather_alert"].stale:
+            return
+        alert = self.weather_alert_view(precise=True, now=utc_now())
+        if not alert or alert["level"] not in ("orange", "red"):
+            return
+        issued = alert["issued"]
+        if issued == self._alert_sent:
+            return
+
+        async def done(delivered: bool) -> None:
+            if delivered:
+                self._alert_sent = issued
+                await asyncio.to_thread(write_atomic, self._alert_file, json.dumps(issued))
+
+        if self.alarm.send_notice(weather_alert_text(alert), done):
+            self._alert_retry_at = now + weather_alert.INTERVAL_S
+
     def _feed_changed(self) -> None:
         self.passes.wake()
         self.notify()
+        self._announce_weather_alert()
 
     def notify(self) -> None:
         """Segnala un cambiamento: ogni client riceve lo stato appena può."""

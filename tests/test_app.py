@@ -259,6 +259,7 @@ def test_initial_state(local):
     assert datetime.fromisoformat(state["server_time"]).tzinfo is not None
     assert set(state["feeds"]) == {
         "ingv",
+        "weather_alert",
         "usgs",
         "wwv",
         "xray",

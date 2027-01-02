@@ -10,6 +10,7 @@ const SAVE_DELAY_MS = 600;
 
 const FEED_NAMES = {
   dpc: "Radar Italia (DPC)",
+  weather_alert: "Allerta (Prot. Civile)",
   rainviewer: "Radar di riserva (RainViewer)",
   ingv: "Terremoti Italia (INGV)",
   usgs: "Terremoti mondo (USGS)",

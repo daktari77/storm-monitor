@@ -342,3 +342,31 @@ test("un'immagine dell'aria non caricata è segnalata e richiesta di nuovo", asy
     app.stop();
   }
 });
+
+test("l'allerta meteo è scritta a parole e lascia il posto ai fulmini", async () => {
+  const app = await startApp();
+  const days = { storms: "orange", hydraulic: null, hydrogeological: "none" };
+  const weather_alert = { level: "orange", zone: "Bacini di Roma", issued: "2027-01-02T15:54", today: days, tomorrow: null };
+  try {
+    app.receive({ weather_alert });
+    assert.equal(app.byId("warning").hidden, false);
+    assert.equal(app.byId("warning-level").textContent, "ARANCIONE");
+    assert.equal(app.byId("warning-today-hydraulic").textContent, "n.d.");
+    assert.equal(app.byId("warning-tomorrow-storms").textContent, "n.d.");
+    assert.match(app.byId("warning-note").textContent, /02\/01 alle 15:54/);
+    app.byId("warning-box").hidden = true;
+    app.byId("warning")["on-click"]();
+    assert.equal(app.byId("warning-box").hidden, false);
+    app.receive({ weather_alert, lightning: { ...ALARM, display: "attention", level: 1 } });
+    assert.equal(app.byId("warning").hidden, true);
+    assert.equal(app.byId("warning-box").hidden, true);
+    app.receive({ weather_alert: { level: null } });
+    assert.equal(app.byId("warning-level").textContent, "n.d.");
+    for (const none of [null, { ...weather_alert, level: "none" }]) {
+      app.receive({ weather_alert: none });
+      assert.equal(app.byId("warning").hidden, true);
+    }
+  } finally {
+    app.stop();
+  }
+});

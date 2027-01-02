@@ -1048,3 +1048,24 @@ async def test_trend_and_count_reach_the_page(start):
     for km in (40, 41, 42):
         await rig.strike(destination(*QTH, 315, km))
     assert (rig.state["trend"], rig.state["count"]) == ("closer", 3)
+
+
+async def test_lightning_overtakes_a_weather_notice(start):
+    rig = await start()
+    results = []
+
+    async def done(delivered):
+        results.append(delivered)
+
+    assert rig.service.send_notice("Allerta meteo", done)
+    await rig.settle()
+    assert results == [True]
+
+    # In coda quando arriva un fulmine: l'avviso meteo decade.
+    assert rig.service.send_notice("Allerta meteo", done)
+    rig.source.strike(Strike(*NEAR))
+    await rig.settle()
+    assert results == [True, False]
+
+    rig.store.update({"notifications": False})
+    assert not rig.service.send_notice("Allerta meteo", done)

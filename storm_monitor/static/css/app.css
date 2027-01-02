@@ -166,6 +166,23 @@ button:disabled { background: none; color: var(--muted); border-style: dashed; }
 .air-note { padding-top: 12px; color: var(--muted); font-size: 20px; }
 body.alarm-reduced .air-box { display: none; }
 
+/* --- Allerta della Protezione Civile --- */
+
+/* Il livello è sempre scritto: il rosso resta ai fulmini, l'allerta rossa è bianca. */
+:is(.warning, .warning-box) { --level: var(--muted); }
+:is(.warning, .warning-box):is([data-level="yellow"], [data-level="orange"]) { --level: var(--primary); }
+:is(.warning, .warning-box)[data-level="red"] { --level: var(--text); }
+.warning:is([data-level="orange"], [data-level="red"]):not(:active) { background: var(--level); color: var(--on-color); }
+.air:not([hidden]) + .warning { border-left-width: 0; }
+/* Lo stato dei fulmini, quando è lungo, conta più dell'aria. */
+.air:has(+ .warning:not([hidden])):has(~ .lightning:is([data-display="unavailable"], [data-display="observing"])) { display: none; }
+.warning-box { max-width: 780px; }
+.warning-box table { margin-top: 10px; border-collapse: collapse; }
+.warning-box :is(th, td) { padding: 4px 28px 4px 0; text-align: left; }
+.warning-box th { color: var(--muted); font-weight: 400; }
+.warning-box td { font-weight: 400; }
+.warning-box td.active { font-weight: 700; }
+
 /* --- Prossime 24 ore --- */
 
 /* Bassa, al posto della legenda: la stazione e i cerchi restano scoperti. */
@@ -202,6 +219,8 @@ body.attention .forecast { padding-left: 14px; }
 .outlook { color: var(--text); font-size: 17px; font-weight: 700; line-height: 22px; }
 .air:not([hidden]) ~ .lightning:is([data-display="unavailable"], [data-display="observing"]) { font-size: 24px; }
 .lightning.tight, .air:not([hidden]) ~ .lightning.tight { font-size: 22px; line-height: 1; }
+.air:not([hidden]) + .warning:not([hidden]) ~ .lightning { font-size: 22px; }
+.warning:not([hidden]) ~ .lightning.tight[data-display="observing"] { font-size: 20px; }
 .tight .lightning-lines { line-height: 22px; text-align: center; white-space: normal; text-wrap: balance; }
 .tight .outlook { font-size: 16px; line-height: 17px; }
 .advice { font-size: 17px; line-height: 22px; }
@@ -649,7 +668,7 @@ body.night .old-data { opacity: 0.75; }
 table { width: 100%; border-collapse: collapse; font-size: 20px; }
 th, td { height: 32px; padding: 0 16px 0 0; line-height: 1.1; text-align: left; border-bottom: 1px solid var(--line); }
 th, td:first-child, #feed-rows td:nth-child(2) { white-space: nowrap; }
-#feed-rows td { height: 25px; }
+#feed-rows td { height: 23px; }
 th { height: 32px; color: var(--muted); font-weight: 400; }
 td:last-child { font-weight: 700; }
 dl { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 5px 22px; padding-top: 12px; }

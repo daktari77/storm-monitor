@@ -63,6 +63,9 @@
     <button type="button" class="air" id="air" aria-expanded="false" aria-controls="air-box" hidden>
       <span>Aria <strong id="air-index"></strong></span><span id="air-level"></span>
     </button>
+    <button type="button" class="air warning" id="warning" aria-expanded="false" aria-controls="warning-box" hidden>
+      <span>Allerta</span><strong id="warning-level"></strong>
+    </button>
     <button type="button" class="lightning" id="lightning" data-display="unavailable" aria-expanded="false" aria-controls="forecast">
       <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
       <span class="lightning-lines" role="status">
@@ -96,6 +99,20 @@
     </dl>
     <p class="air-over" id="air-over" hidden></p>
     <p class="air-note">Stima per la zona, ore <time id="air-time"></time></p>
+  </section>
+
+  <section class="air-box warning-box" id="warning-box" aria-label="Allerta meteo" hidden>
+    <p class="air-title" id="warning-title"></p>
+    <p id="warning-zone"></p>
+    <table id="warning-table">
+      <thead><tr><th scope="col">Rischio</th><th scope="col">Oggi</th><th scope="col">Domani</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Temporali</th><td id="warning-today-storms"></td><td id="warning-tomorrow-storms"></td></tr>
+        <tr><th scope="row">Idraulico</th><td id="warning-today-hydraulic"></td><td id="warning-tomorrow-hydraulic"></td></tr>
+        <tr><th scope="row">Idrogeologico</th><td id="warning-today-hydrogeological"></td><td id="warning-tomorrow-hydrogeological"></td></tr>
+      </tbody>
+    </table>
+    <p class="air-note" id="warning-note"></p>
   </section>
 
   <div class="notices" role="alert">
@@ -400,10 +417,11 @@
         </div>
         <div class="panel" role="tabpanel" data-panel="about" aria-label="Informazioni" hidden>
           <dl>
+            <dt>Crediti</dt><dd>daktari77 (GitHub) e Claude (Anthropic)</dd>
             <dt>Fulmini</dt><dd>EUMETSAT, Meteosat MTG-I1</dd>
             <dt>Terremoti in Italia</dt><dd>INGV, licenza CC BY 4.0</dd>
             <dt>Terremoti nel mondo</dt><dd>USGS Earthquake Hazards Program</dd>
-            <dt>Radar Italia</dt><dd>Dipartimento della Protezione Civile</dd>
+            <dt>Allerta e radar Italia</dt><dd>Protezione Civile, allerta CC BY 4.0</dd>
             <dt>Radar di riserva ed estero</dt><dd>RainViewer</dd>
             <dt>Pressione e previsioni</dt><dd>Open-Meteo, licenza CC BY 4.0</dd>
             <dt>Qualità dell'aria</dt><dd>CAMS e Open-Meteo, licenza CC BY 4.0</dd>

@@ -68,6 +68,27 @@ def alarm_text(distance_km: float | None, bearing_deg: float | None) -> str:
     return f"⚡ ALLARME: fulmine {_where(distance_km, bearing_deg)}. Non toccare antenne e cavi."
 
 
+_LEVELS_IT = {"yellow": "gialla", "orange": "arancione", "red": "rossa"}
+_RISKS_IT = {"storms": "temporali", "hydraulic": "idraulico", "hydrogeological": "idrogeologico"}
+
+
+def weather_alert_text(alert: dict) -> str:
+    """Allerta della Protezione Civile; la zona direbbe dove si trova la stazione."""
+    days = []
+    for key, name in (("today", "Oggi"), ("tomorrow", "Domani")):
+        risks = [
+            f"{_RISKS_IT[risk]} {_LEVELS_IT[level]}"
+            for risk, level in (alert[key] or {}).items()
+            if level in _LEVELS_IT
+        ]
+        if risks:
+            days.append(f"{name}: {', '.join(risks)}.")
+    title = f"Allerta meteo {_LEVELS_IT[alert['level']].upper()} nella tua zona."
+    issued = datetime.fromisoformat(alert["issued"])
+    source = f"Bollettino della Protezione Civile del {issued:%d/%m, ore %H:%M}."
+    return " ".join((title, *days, source))
+
+
 def drill_text(distance_km: float | None, bearing_deg: float | None) -> str:
     return f"PROVA, nessun fulmine reale. {alarm_text(distance_km, bearing_deg)}"
 

@@ -208,6 +208,19 @@ sudo bash /opt/storm-monitor/deploy/install.sh --rollback
 
 Dettagli, registri e soluzioni ai problemi: [deploy/README.md](deploy/README.md).
 
+## Allerta meteo
+
+Accanto allo stato dei fulmini compare l'allerta della Protezione Civile per la zona della stazione, oggi
+e domani, se è gialla, arancione o rossa. Un tocco mostra i rischi: temporali, idraulico e idrogeologico.
+Vento e neve non sono compresi. Con le notifiche Telegram attive, le allerte arancioni e rosse arrivano
+anche sul telefono, una volta per bollettino. «Allerta n.d.» vuol dire che il dato manca, non che non ci
+siano allerte. Per le decisioni valgono le comunicazioni del proprio Comune e della propria Regione.
+
+## Crediti
+
+Ideato e curato da [daktari77](https://github.com/daktari77), sviluppato con
+[Claude](https://claude.com/claude-code) di Anthropic.
+
 ## Licenza e dati
 
 Il codice ha licenza [MIT](LICENSE). Leaflet e i dati scaricati hanno condizioni proprie, elencate nel

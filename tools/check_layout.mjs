@@ -113,6 +113,13 @@ const QUAKE_LIST = Array.from({ length: 14 }, (_, i) => ({
 const AIR = {
   aqi: 40, level: "fair", pm2_5: 12.9, pm10: 17.8, nitrogen_dioxide: 8.4, ozone: 61, time: minutesAgo(20),
 };
+const WARNING = {
+  level: "orange",
+  zone: "Valle d'Aosta centrale, Valle del Gran San Bernardo da Aosta a Valpelline, Valle di Saint-Barthélemy e Valtournenche",
+  issued: "2027-01-02T15:54",
+  today: { storms: "yellow", hydraulic: null, hydrogeological: "none" },
+  tomorrow: { storms: "orange", hydraulic: "orange", hydrogeological: "yellow" },
+};
 const AIR_MAP = {
   time: minutesAgo(20),
   url: `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="416" height="535"><defs><linearGradient id="g" x2="0.6" y2="1"><stop stop-color="%237b2cbf"/><stop offset=".3" stop-color="%23ff9f1c"/><stop offset=".5" stop-color="%23ffe66d"/><stop offset="1" stop-color="%232ec4b6"/></linearGradient></defs><rect width="416" height="535" fill="url(%23g)"/></svg>`,
@@ -293,6 +300,12 @@ const SCREENS = [
   { name: "mappa-guasta-allarme-ridotto", page: "map", lightning: alarm, state: { quakes: null }, steps: [reduce] },
   { name: "radio-guasta", page: "radio", state: { space_weather: null } },
   { name: "mappa-notte", page: "map", state: { night: true } },
+  { name: "allerta", page: "map", state: { weather_alert: WARNING }, steps: [tap("#warning")] },
+  { name: "allerta-rossa-notte", page: "map", state: { weather_alert: { ...WARNING, level: "red" }, night: true, outlook: LONGEST }, steps: [tap("#warning")] },
+  { name: "allerta-gialla", page: "map", state: { weather_alert: { ...WARNING, level: "yellow", tomorrow: null }, outlook: LONGEST } },
+  { name: "allerta-osservazione", page: "map", lightning: { display: "observing", observing_left_s: 2700 }, state: { weather_alert: WARNING, outlook: LONGEST } },
+  { name: "allerta-senza-fulmini", page: "map", lightning: { display: "unavailable", ...down }, state: { weather_alert: WARNING } },
+  { name: "allerta-assente", page: "map", state: { weather_alert: { level: null } }, steps: [tap("#warning")] },
   { name: "mappa-aria", page: "map", steps: [tap("#air")] },
   { name: "mappa-aria-pessima", page: "map", state: { air: BAD_AIR, outlook: LONGEST }, steps: [tap("#air")] },
   { name: "mappa-aria-osservazione", page: "map", lightning: { display: "observing", observing_left_s: 2700 }, state: { air: { ...AIR, aqi: 55, level: "moderate" }, outlook: LONGEST } },
@@ -460,6 +473,7 @@ function screenState(real, { settings, lightning, feeds, state, quakes = QUAKES,
     pressure: { hpa: 1021.2, change_hpa: -2.5, trend: "falling" },
     outlook: null,
     air: AIR,
+    weather_alert: null,
     air_map: AIR_MAP,
     wind: WIND,
     editable: true,
@@ -623,7 +637,7 @@ function collectBoxes(minFont) {
   };
   const scrolls = (e) => /auto|scroll|hidden/.test(getComputedStyle(e).overflowY) && e !== document.body;
   const layerOf = (e) => {
-    const holder = e.closest("#alarm, dialog, #air-box, #forecast, #quake-list");
+    const holder = e.closest("#alarm, dialog, #air-box, #warning-box, #forecast, #quake-list");
     return holder ? Number(getComputedStyle(holder).zIndex) : 0;
   };
   // Un testo può stare in più contenitori che tagliano: conta la parte visibile in tutti.
@@ -662,7 +676,7 @@ function collectBoxes(minFont) {
       describe(element, element.getBoundingClientRect(), { role: "target", avoid: ["target", "text"] }),
     );
   }
-  for (const element of document.querySelectorAll("#alarm, dialog, #air-box, #forecast, #quake-list")) {
+  for (const element of document.querySelectorAll("#alarm, dialog, #air-box, #warning-box, #forecast, #quake-list")) {
     boxes.push(
       describe(element, element.getBoundingClientRect(), { role: "cover", name: element.id, cover: true }),
     );
