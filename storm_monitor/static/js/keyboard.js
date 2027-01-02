@@ -2,6 +2,7 @@
 
 const LAYOUTS = {
   locator: ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"],
+  callsign: ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM/"],
   number: ["789", "456", "123", "-0,"],
 };
 

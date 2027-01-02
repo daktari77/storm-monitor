@@ -183,6 +183,9 @@ export function createRadioPage() {
     byId("radio-locator").textContent = known
       ? positionLabel(settings, state.locator).locator
       : "n.d.";
+    byId("radio-callsign").textContent = settings.callsign ?? "";
+    byId("radio-callsign").hidden = !settings.callsign;
+    byId("radio-station").classList.toggle("named", Boolean(settings.callsign));
     // Oltre i circoli polari il Sole può non sorgere o non tramontare: niente orari.
     const sun = state.sun?.rise ? state.sun : null;
     byId("radio-sun").hidden = !sun;

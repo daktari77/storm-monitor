@@ -537,6 +537,11 @@ body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6)
 .radio-clocks .radio-sun span { display: flex; justify-content: space-between; gap: 10px; font-size: 20px; line-height: 27px; }
 .radio-sun b { color: var(--text); font-variant-numeric: tabular-nums; }
 .radio-clocks strong { font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
+.radio-place { display: flex; align-items: baseline; gap: 10px; }
+.radio-clocks .radio-station.named { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; }
+.radio-station.named strong { font-size: 24px; line-height: 27px; }
+.radio-station.named .radio-place span { font-size: 20px; line-height: 27px; }
+.radio-station.named .radio-place strong { color: var(--text); }
 .radio-body { flex: 1; min-height: 0; display: flex; }
 .radio-left { flex: none; display: flex; flex-direction: column; width: 560px; border-right: 2px solid var(--line); }
 

@@ -68,6 +68,7 @@ _LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", 
 _FIELDS = {
     "qth_lat": ("Latitudine", "da -90 a 90"),
     "qth_lon": ("Longitudine", "da -180 a 180"),
+    "callsign": ("Nominativo", "lettere maiuscole, cifre e /, al più 12"),
     "attention_km": ("Soglia di attenzione", "km interi, almeno 1"),
     "alarm_km": ("Soglia di allarme", "km interi, almeno 1"),
     "air_limit": ("Soglia dell'aria", "da 10 a 200"),
@@ -501,10 +502,12 @@ class Monitor:
             return text
 
     def state(self, *, precise: bool) -> dict:
-        """Stato completo; senza `precise` la posizione è solo approssimata."""
+        """Stato completo; senza `precise` posizione approssimata e niente nominativo."""
         now = datetime.now(UTC)
         settings = self.store.current
         shown = settings.model_dump()
+        if not precise:
+            shown["callsign"] = ""
         locator = None
         if settings.qth_lat is not None and settings.qth_lon is not None:
             locator = latlon_to_locator(settings.qth_lat, settings.qth_lon)

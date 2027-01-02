@@ -75,7 +75,7 @@ sudo python3 /opt/storm-monitor/deploy/telegram_setup.py
 
 Sullo schermo, in Impostazioni:
 
-1. **Posizione**: indicare la stazione con il locator, con le coordinate o toccando la mappa.
+1. **Posizione**: indicare la stazione con il locator, con le coordinate o toccando la mappa. Il nominativo è facoltativo: compare nella pagina Radio, solo sullo schermo del monitor e mai sugli altri dispositivi della rete.
 2. **Soglie**: scegliere le distanze di attenzione e di allarme.
 3. **Suono e notte**: regolare il volume e toccare «Prova allarme». Si deve sentire il suono.
 4. **Telefono**, se si usa Telegram: attivare «Notifiche Telegram», spento di fabbrica, e toccare «Invia

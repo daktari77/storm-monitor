@@ -203,6 +203,25 @@ def test_lan_state_hides_precise_qth(local, lan):
     assert "8958" not in reply.text
 
 
+def test_callsign_is_shown_only_on_the_monitor(local, lan):
+    assert local.put("/api/settings", json={"callsign": "IU0XYZ/P"}).status_code == 200
+    assert local.get("/api/state").json()["settings"]["callsign"] == "IU0XYZ/P"
+
+    assert "IU0XYZ" not in lan.get("/api/state").text
+    with lan.websocket_connect(LAN_WS) as socket:
+        assert "IU0XYZ" not in socket.receive_text()
+
+    assert local.put("/api/settings", json={"callsign": ""}).json()["callsign"] == ""
+
+
+@pytest.mark.parametrize("value", ["iu0xyz", "IU0 XYZ", "IU0XYZ\n", "A" * 13, "<B>", None])
+def test_invalid_callsign_is_refused(local, value):
+    reply = local.put("/api/settings", json={"callsign": value})
+    assert reply.status_code == 422
+    assert "Nominativo" in reply.json()["detail"]
+    assert local.get("/api/state").json()["settings"]["callsign"] == ""
+
+
 def test_foreign_host_on_loopback_gets_the_reduced_state(app, local):
     local.put("/api/settings", json=QTH)
     rebound = TestClient(app, client=LOCAL, base_url="http://evil.example")

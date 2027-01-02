@@ -297,7 +297,7 @@
         <p><span>UTC</span><strong id="radio-utc"></strong></p>
         <p><span>Locale</span><strong id="radio-local"></strong></p>
         <p class="radio-sun" id="radio-sun" hidden><span>Alba <b id="radio-rise"></b></span><span>Tramonto <b id="radio-set"></b></span></p>
-        <p><span>Locator</span><strong id="radio-locator">n.d.</strong></p>
+        <p class="radio-station" id="radio-station"><strong id="radio-callsign" aria-label="Nominativo" hidden></strong><span class="radio-place"><span>Locator</span><strong id="radio-locator">n.d.</strong></span></p>
       </div>
       <div class="radio-body">
         <div class="radio-left">
@@ -359,6 +359,7 @@
         <div class="panel" role="tabpanel" data-panel="position" aria-label="Posizione">
           <p class="locator"><span id="qth-locator"></span><span class="locator-note" id="qth-note"></span></p>
           <p class="coordinates" id="qth-coordinates"></p>
+          <div class="row"><span>Nominativo</span><button type="button" id="callsign" data-edit></button></div>
           <div class="actions">
             <button type="button" id="qth-by-locator" data-edit>Locator</button>
             <button type="button" id="qth-by-coordinates" data-edit>Coordinate</button>

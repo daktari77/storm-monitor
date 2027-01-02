@@ -31,6 +31,8 @@ class Settings(BaseModel):
 
     qth_lat: float | None = Field(None, ge=-90, le=90)
     qth_lon: float | None = Field(None, ge=-180, le=180)
+    # Nominativo di stazione, vuoto se non impostato. Riservato: dagli elenchi si risale al titolare.
+    callsign: str = Field("", max_length=12, pattern=r"^[A-Z0-9/]*$")
     attention_km: int = Field(50, gt=0)
     alarm_km: int = Field(20, gt=0)
     # Indice europeo oltre il quale l'aria viene evidenziata.

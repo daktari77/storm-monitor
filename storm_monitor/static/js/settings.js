@@ -169,6 +169,17 @@ export function createSettingsPage({ pickPoint }) {
     if (text !== null) setPosition(locatorToLatLon(text));
   }
 
+  async function askCallsign() {
+    const text = await askText({
+      title: "Nominativo (vuoto: nessuno)",
+      layout: "callsign",
+      maxLength: 12,
+      confirm: "Salva",
+      validate: () => null,
+    });
+    if (text !== null) change({ callsign: text }, 0);
+  }
+
   async function askCoordinates() {
     const ask = (title, limit, confirm) =>
       askText({
@@ -258,6 +269,7 @@ export function createSettingsPage({ pickPoint }) {
     byId("qth-coordinates").textContent = known
       ? `Latitudine ${degrees(settings.qth_lat)}, longitudine ${degrees(settings.qth_lon)}`
       : "Serve per centrare la mappa e per calcolare la distanza dei fulmini.";
+    byId("callsign").textContent = settings.callsign || (state.editable ? "Imposta" : "Riservato");
     for (const renderStepper of steppers) renderStepper(settings);
     byId("night-sound").textContent = settings.night_sound ? "ACCESO" : "SPENTO";
     byId("night-sound").setAttribute("aria-pressed", String(settings.night_sound));
@@ -290,6 +302,7 @@ export function createSettingsPage({ pickPoint }) {
     });
   }
   createWifiPanel({ say });
+  byId("callsign").addEventListener("click", askCallsign);
   byId("qth-by-locator").addEventListener("click", askLocator);
   byId("qth-by-coordinates").addEventListener("click", askCoordinates);
   byId("qth-by-map").addEventListener("click", askOnMap);
