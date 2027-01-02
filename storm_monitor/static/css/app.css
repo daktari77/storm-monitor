@@ -180,7 +180,7 @@ body.alarm-reduced .air-box { display: none; }
 .warning-box table { margin-top: 10px; border-collapse: collapse; }
 .warning-box :is(th, td) { padding: 4px 28px 4px 0; text-align: left; }
 .warning-box th { color: var(--muted); font-weight: 400; }
-.warning-box td { font-weight: 400; }
+.warning-box td:not(.active) { font-weight: 400; }
 .warning-box td.active { font-weight: 700; }
 
 /* --- Prossime 24 ore --- */
@@ -554,10 +554,10 @@ body.night :is(.leaflet-radar-pane, .leaflet-air-pane) { filter: brightness(0.6)
 .radio-sun b { color: var(--text); font-variant-numeric: tabular-nums; }
 .radio-clocks strong { font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
 .radio-place { display: flex; align-items: baseline; gap: 10px; }
+.radio-place strong { color: var(--text); }
 .radio-clocks .radio-station.named { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; }
 .radio-station.named strong { font-size: 24px; line-height: 27px; }
 .radio-station.named .radio-place span { font-size: 20px; line-height: 27px; }
-.radio-station.named .radio-place strong { color: var(--text); }
 .radio-body { flex: 1; min-height: 0; display: flex; }
 .radio-left { flex: none; display: flex; flex-direction: column; width: 560px; border-right: 2px solid var(--line); }
 

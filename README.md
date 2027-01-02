@@ -16,7 +16,7 @@ Fulmini e terremoto M 4,7 sono simulati, la posizione è un punto generico a Rom
 | ![Mappa con fulmini in avvicinamento e avviso di attenzione](docs/screenshots/attenzione.png) Attenzione: fulmini in avvicinamento | ![Allarme fulmini a tutto schermo](docs/screenshots/allarme.png) Allarme a tutto schermo |
 | ![Mappa con la previsione delle prossime 24 ore](docs/screenshots/previsione.png) Previsione delle prossime 24 ore | ![Elenco dei terremoti accanto alla mappa](docs/screenshots/terremoti.png) Terremoti |
 | ![Mappa degli aerei con i dati del più vicino](docs/screenshots/aerei.png) Aerei | ![Passaggi dei satelliti e frequenze](docs/screenshots/satelliti.png) Satelliti |
-| ![Propagazione radio e mappa del giorno e della notte](docs/screenshots/radio.png) Propagazione radio | |
+| ![Propagazione radio e mappa del giorno e della notte](docs/screenshots/radio.png) Propagazione radio | ![Allerta meteo della Protezione Civile con i rischi di oggi e domani](docs/screenshots/allerta.png) Allerta meteo |
 
 ## Cosa serve
 
